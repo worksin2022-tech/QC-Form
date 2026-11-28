@@ -110,7 +110,7 @@
                 <div class="stat"><div class="ico bg-orange-50 text-orange-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></div>
                     <div><b id="stTodo" class="num">–</b><div><span>งานที่ต้องรันเลข</span></div></div></div>
                 <div class="stat"><div class="ico bg-red-50 text-red-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"/><path stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/></svg></div>
-                    <div><b id="stLate" class="num">–</b><div><span>เลยกำหนดส่ง</span></div></div></div>
+                    <div><b id="stLate" class="num">–</b><div><span>เลยกำหนด</span></div></div></div>
                 <div class="stat"><div class="ico bg-emerald-50 text-emerald-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
                     <div><b id="stToday" class="num">–</b><div><span>เลขที่รันวันนี้</span></div></div></div>
                 <div class="stat"><div class="ico bg-slate-100 text-slate-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg></div>
@@ -130,7 +130,7 @@
 
             <div class="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm overflow-x-auto">
                 <table class="jt w-full text-sm">
-                    <thead><tr><th class="w-6 sm:w-8"></th><th>SO</th><th class="hidden md:table-cell">ชื่องาน</th><th class="whitespace-nowrap">กำหนดส่ง</th><th class="hidden sm:table-cell text-center">ตู้</th><th>เลข</th><th class="text-right hidden sm:table-cell"></th></tr></thead>
+                    <thead><tr><th class="w-6 sm:w-8"></th><th>SO</th><th class="hidden md:table-cell">ชื่องาน</th><th class="whitespace-nowrap" title="วันแผนก Nameplate/Poly ใน QC Calendar (ไม่มี → วัน QC → วันจบงาน)">กำหนด</th><th class="hidden sm:table-cell text-center">ตู้</th><th>เลข</th><th class="text-right hidden sm:table-cell"></th></tr></thead>
                     <tbody id="jobBody"></tbody>
                 </table>
                 <div id="jobEmptyBox" class="hidden py-12 text-center">
@@ -157,6 +157,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-3 mt-3">
                     <div id="issueSum" class="text-sm text-slate-600 flex-1"></div>
+                    <button id="btnSkipOpen" type="button" class="rw sm:hidden text-xs font-semibold text-slate-400 hover:text-slate-700">ไม่ต้องรันเลข</button>
                     <button id="btnIssue" class="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[.98] transition text-white font-bold shadow-md shadow-orange-500/20 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed">รันเลข</button>
                 </div>
             </div>
@@ -484,7 +485,7 @@ function fmtRange(list) {
 }
 /* ---------- ตารางงาน (แบบ C): กดแถวเพื่อกางดูตู้ → รันเลข ----------
    ตัวแก้ตู้ #editor เป็นชิ้นเดียว ย้ายไปอยู่ใต้แถวที่กาง → รีเฟรชเบื้องหลังวาดตารางใหม่ได้โดยไม่ทับสิ่งที่กำลังแก้ */
-let openId = null, jobFilter = 'todo';
+let openId = null, jobFilter = 'todo', skips = new Set();   // skips = task id ที่ตั้ง "ไม่ต้องรันเลข"
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const shortDate = iso => iso ? `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}` : '';
 const daysFrom = (a, b) => Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 864e5);
@@ -496,7 +497,7 @@ function jobInfo(j) {
 function renderJobsTable() {
     const t0 = todayIso(), q = normU($('jobQ').value);
     const infos = jobs.map(jobInfo);
-    const isTodo = x => !x.j.done && !x.j.hold && x.all > 0 && x.n < x.all;
+    const isTodo = x => !x.j.done && !x.j.hold && !skips.has(x.j.id) && x.all > 0 && x.n < x.all;
     const isDone = x => x.all > 0 && x.n >= x.all;
     document.querySelector('[data-n="todo"]').textContent = `(${infos.filter(isTodo).length})`;
     document.querySelector('[data-n="done"]').textContent = `(${infos.filter(isDone).length})`;
@@ -513,7 +514,7 @@ function renderJobsTable() {
         <tr class="detail"><td colspan="7" data-slot></td></tr>` : '';
     $('jobBody').innerHTML = manualRow + list.map(x => {
         const j = x.j, open = j.id === openId;
-        const full = x.all > 0 && x.n >= x.all, off = j.done || j.hold;
+        const skip = skips.has(j.id), full = x.all > 0 && x.n >= x.all, off = j.done || j.hold || skip;
         const days = j.due ? daysFrom(t0, j.due) : null;
         const st = full ? 'st-done' : off ? 'st-off' : days !== null && days < 0 ? 'st-late' : days !== null && days <= 7 ? 'st-soon' : 'st-ok';
         const dueHtml = !j.due ? '<span class="text-slate-300">—</span>'
@@ -522,12 +523,14 @@ function renderJobsTable() {
         const pct = x.all ? Math.round(x.n / x.all * 100) : 0;
         const prog = full ? `<span class="text-emerald-700 font-bold text-sm">ครบ ✓</span>`
             : `<span class="num text-sm font-semibold ${x.n ? 'text-amber-700' : 'text-slate-500'}">${x.n}/${x.all}</span><div class="bar"><i style="width:${pct}%"></i></div>`;
-        const action = open && !full ? '' : full ? `<span class="text-xs text-slate-500 num">${esc(fmtRange(x.list))}</span>`
-            : `<button type="button" data-run class="rw h-8 px-3.5 rounded-lg ${x.n ? 'ring-1 ring-orange-300 text-orange-700 hover:bg-orange-50' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'} font-bold text-sm whitespace-nowrap">${x.n ? 'รันที่เหลือ' : 'รันเลข'}</button>`;
+        const action = full ? `<span class="text-xs text-slate-500 num">${esc(fmtRange(x.list))}</span>`
+            : skip ? `<button type="button" data-unskip class="rw h-8 px-3 rounded-lg ring-1 ring-slate-200 text-slate-600 hover:text-orange-600 font-semibold text-sm whitespace-nowrap">นำกลับ</button>`
+            : `<span class="inline-flex items-center gap-1">${open ? '' : `<button type="button" data-run class="rw h-8 px-3.5 rounded-lg ${x.n ? 'ring-1 ring-orange-300 text-orange-700 hover:bg-orange-50' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'} font-bold text-sm whitespace-nowrap">${x.n ? 'รันที่เหลือ' : 'รันเลข'}</button>`}
+               <button type="button" data-skip title="งานนี้ไม่ต้องรันเลข (ซ่อนจาก ยังไม่ครบ)" class="rw h-8 px-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap">ไม่ต้องรัน</button></span>`;
         return `<tr class="job-row ${st} border-t border-slate-100 ${open ? 'open' : ''} ${off ? 'text-slate-400' : ''}" data-id="${esc(j.id)}">
             <td><span class="caret">▸</span></td>
             <td class="whitespace-nowrap"><span class="num font-bold ${off ? '' : 'text-slate-900'}">${esc(j.so || '(ไม่มี SO)')}</span><div class="md:hidden text-xs text-slate-500 truncate max-w-[11rem]">${esc(j.title)}</div></td>
-            <td class="hidden md:table-cell ${off ? '' : 'text-slate-700'}">${esc(j.title)}${j.hold ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เลื่อนส่ง</span>' : j.done ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เสร็จแล้ว</span>' : ''}</td>
+            <td class="hidden md:table-cell ${off ? '' : 'text-slate-700'}">${esc(j.title)}${skip ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">ไม่ต้องรันเลข</span>' : j.hold ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เลื่อนส่ง</span>' : j.done ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เสร็จแล้ว</span>' : ''}</td>
             <td class="whitespace-nowrap">${dueHtml}</td>
             <td class="hidden sm:table-cell text-center num text-slate-600">${x.all}</td>
             <td class="whitespace-nowrap">${prog}</td>
@@ -545,11 +548,24 @@ function renderJobsTable() {
     if (slot) { slot.appendChild(editor); editor.classList.remove('hidden'); } else editor.classList.add('hidden');
     $('jobBody').querySelectorAll('.job-row').forEach(tr => tr.onclick = e => {
         const id = tr.dataset.id;
+        if (e.target.closest('[data-skip], [data-unskip]')) { e.stopPropagation(); setSkip(id, !!e.target.closest('[data-skip]')); return; }
         if (id === openId && !e.target.closest('[data-run]')) { closeJob(); return; }
         if (id === '__manual') return;
         const j = jobs.find(x => x.id === id);
         if (j) openJob(j);
     });
+}
+/* งานนี้ไม่ต้องรันเลข → ซ่อนจาก "ยังไม่ครบ" (เก็บในชีต แท็บ ไม่ต้องรันเลข ทุกคนเห็นเหมือนกัน) — นำกลับได้จาก "ทั้งหมด" */
+async function setSkip(id, on) {
+    const j = jobs.find(x => x.id === id); if (!j) return;
+    if (on) skips.add(id); else skips.delete(id);
+    if (on && openId === id) closeJob(); else renderJobsTable();
+    try { await api({ action: 'skip', task_id: id, so: j.so, title: j.title, by: me, skip: on }); }
+    catch (e) {
+        if (on) skips.delete(id); else skips.add(id);
+        renderJobsTable();
+        if (e.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(e.message));
+    }
 }
 function openJob(j) {
     openId = j.id;
@@ -595,7 +611,7 @@ function applyYear(reselect = false) {
     renderJobsTable();   // ไม่วาดแถวตู้ใหม่ตอนรีเฟรชเบื้องหลัง (ไม่ทับจำนวน/ประเภทที่กำลังแก้)
 }
 function applyData(d, r) {
-    allRows = d.rows || []; people = d.people || []; jobs = d.jobs || [];
+    allRows = d.rows || []; people = d.people || []; jobs = d.jobs || []; skips = new Set(d.skips || []);
     startsAll = d.startsAll || { [year]: d.starts || {} };
     role = r; ready = true;
     document.body.classList.toggle('ro', role !== 'full');
@@ -735,6 +751,7 @@ $('btnLock').onclick = lockApp;
 $('fJob').oninput = updateSum;
 $('jobQ').oninput = renderJobsTable;
 $('btnManual').onclick = openManual;
+$('btnSkipOpen').onclick = () => { if (openId && openId !== '__manual') setSkip(openId, true); };
 document.querySelectorAll('#jobFilter button').forEach(b => b.onclick = () => { jobFilter = b.dataset.f; renderJobsTable(); });
 for (let y = year + 1; y >= year - 2; y--) $('yearSel').add(new Option(y, y, false, y === year));
 $('yearSel').onchange = () => { year = +$('yearSel').value; if (ready) applyYear(true); else loadRows(); };
