@@ -64,6 +64,7 @@
                 <button class="tab-btn px-4 h-10 rounded-lg font-bold text-slate-600" data-tab="list" aria-selected="false">ทะเบียน</button>
             </div>
             <div class="ml-auto flex items-center gap-2">
+                <span id="syncDot" class="hidden text-xs text-slate-400 whitespace-nowrap">กำลังอัปเดต…</span>
                 <label class="text-sm text-slate-500">ปี</label>
                 <select id="yearSel" class="inp !w-28 !py-2 font-bold"></select>
                 <button id="btnStart" title="เลขเริ่มต้น" class="rw w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 text-slate-500 hover:text-orange-600 flex items-center justify-center">
@@ -155,7 +156,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmtSerial = r => `${r.prefix}${String(r.number).padStart(3, '0')}`;
 const fmtFull = r => `AVT ${fmtSerial(r)}/${r.year}`;
 const fmtDate = d => d ? d.split('-').reverse().join('/') : '';
-let rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', role = null, ready = false;
+let allRows = [], startsAll = {}, rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', role = null, ready = false;
 let PIN = sessionStorage.getItem(PIN_KEY) || '';
 let me = localStorage.getItem(ME_KEY) || '';
 
@@ -266,10 +267,10 @@ function guessPrefix(name) {
 function addRow(name = '', qty = 1, pfx = null, opt = {}) {
     const row = document.createElement('div');
     if (opt.locked) {   // ตู้นี้มีเลขแล้ว (จาก Calendar) — แสดงเฉย ๆ ไม่ออกซ้ำ
-        const r = opt.locked;
+        const list = [].concat(opt.locked), r = list[0];
         row.className = 'cab-locked flex items-center gap-3 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-3 h-11';
-        row.innerHTML = `<span class="pfx pfx-${r.prefix}">${r.prefix}</span><b class="tabular-nums text-slate-800">${fmtSerial(r)}</b>
-            <span class="text-slate-500 truncate">${esc(name)}</span><span class="ml-auto text-xs text-slate-400">มีเลขแล้ว</span>`;
+        row.innerHTML = `<span class="pfx pfx-${r.prefix}">${r.prefix}</span><b class="tabular-nums text-slate-800 whitespace-nowrap">${esc(fmtRange(list))}</b>
+            <span class="text-slate-500 truncate">${esc(name)}</span><span class="ml-auto text-xs text-slate-400 whitespace-nowrap">${list.length > 1 ? list.length + ' ใบ · ' : ''}มีเลขแล้ว</span>`;
         $('cabRows').appendChild(row);
         return row;
     }
@@ -277,7 +278,7 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
     if (opt.cabId) row.dataset.cab = opt.cabId;
     row.innerHTML = `<div class="seg inline-flex shrink-0">${PFX.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('')}</div>
         <input class="inp cab-name" placeholder="ชื่อตู้ เช่น MDB PANEL" value="${esc(name)}">
-        <input class="inp cab-qty !w-20 text-center" type="number" min="1" max="200" value="${qty}" title="จำนวนตู้" ${opt.cabId ? 'disabled' : ''}>
+        <input class="inp cab-qty !w-20 text-center" type="number" min="1" max="200" value="${qty}" title="จำนวนตู้">
         <button type="button" class="cab-del shrink-0 w-9 h-9 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="ลบ">✕</button>`;
     row.dataset.manual = pfx ? '1' : '';
     const setP = p => { row.dataset.p = p; row.querySelectorAll('.seg button').forEach(b => b.className = b.dataset.p === p ? 'on-' + p : ''); updateSum(); };
@@ -345,8 +346,10 @@ async function issue() {
         const linked = selJob && normJob(selJob.so) === job ? selJob : null;
         const res = await api({ action: 'allocate', year, job, project, items, by: me, task_id: linked ? linked.id : '' });
         showResult(res.rows || []);
-        await loadRows();
-        if (linked) selectJob(jobs.find(j => j.id === linked.id) || linked); else clearJob();
+        allRows = allRows.concat(res.rows || []);
+        if (!linked) clearJob();
+        applyYear(true); // เลขใหม่ขึ้นทันที (ตู้ที่ได้เลขแล้วล็อก)
+        loadRows();      // ซิงค์กับชีตเบื้องหลัง
     } catch (e) {
         if (e.code === 'PIN') return lockApp();
         info('ออกเลขไม่สำเร็จ', esc(e.message || e));
@@ -392,15 +395,29 @@ const normJob = s => String(s || '').toUpperCase().replace(/\s+/g, '');
 function serialsOfJob(j) {
     const act = rows.filter(r => r.status === 'active' && r.year === year);
     const used = new Set(), out = new Map();
-    j.cabs.forEach(c => { const r = act.find(x => x.cabinet_id && x.cabinet_id === c.id); if (r) { out.set(c.id, r); used.add(r.id); } });
+    j.cabs.forEach(c => {
+        const list = act.filter(x => x.cabinet_id && x.cabinet_id === c.id);
+        if (list.length) { out.set(c.id, list); list.forEach(r => used.add(r.id)); }
+    });
     j.cabs.forEach(c => {
         if (out.has(c.id)) return;
         const r = act.find(x => !used.has(x.id) && !x.cabinet_id && j.so && normJob(x.job) === normJob(j.so) && normU(x.cabinet) === normU(c.name));
-        if (r) { out.set(c.id, r); used.add(r.id); }
+        if (r) { out.set(c.id, [r]); used.add(r.id); }
     });
-    return out;
+    return out;   // Map(cabinet id → [rows])
 }
 const jobLabel = j => `${j.so || '(ไม่มี SO)'} · ${j.title}`;
+function fmtRange(list) {
+    const xs = [...list].sort((a, b) => a.prefix === b.prefix ? a.number - b.number : PFX.indexOf(a.prefix) - PFX.indexOf(b.prefix));
+    const out = [];
+    for (let i = 0; i < xs.length; i++) {
+        let k = i;
+        while (k + 1 < xs.length && xs[k + 1].prefix === xs[i].prefix && xs[k + 1].number === xs[k].number + 1) k++;
+        out.push(k > i ? `${fmtSerial(xs[i])}–${fmtSerial(xs[k])}` : fmtSerial(xs[i]));
+        i = k;
+    }
+    return out.join(', ');
+}
 function renderJobList() {
     const q = normU($('jobQ').value);
     if (!q || (selJob && $('jobQ').value === jobLabel(selJob))) { $('jobList').classList.add('hidden'); return; }
@@ -439,18 +456,33 @@ function clearJob() {
 
 /* ---------- ทะเบียน ---------- */
 let loading = null;
+const CACHE_KEY = 'serial.cache';   // sessionStorage: ข้อมูลล่าสุดของแท็บนี้ (หายเมื่อปิดแท็บ เหมือน PIN)
+/* ทุกปีโหลดครั้งเดียว → เปลี่ยนปีแค่กรองในเครื่อง (Apps Script ตอบครั้งละ ~3 วิ) */
+function applyYear(reselect = false) {
+    rows = allRows.filter(r => r.year === year);
+    starts = startsAll[year] || {};
+    renderNext(); renderList(); updateSum();
+    if (reselect && selJob) { const j = jobs.find(x => x.id === selJob.id); if (j) selectJob(j); }   // ไม่วาดแถวตู้ใหม่ตอนรีเฟรชเบื้องหลัง (ไม่ทับจำนวน/ประเภทที่กำลังแก้)
+}
+function applyData(d, r) {
+    allRows = d.rows || []; people = d.people || []; jobs = d.jobs || [];
+    startsAll = d.startsAll || { [year]: d.starts || {} };
+    role = r; ready = true;
+    document.body.classList.toggle('ro', role !== 'full');
+    $('roMsg').classList.toggle('hidden', role === 'full');
+    if (role !== 'full') setTab('list');
+    applyYear();
+}
+function setSyncing(on) { $('syncDot').classList.toggle('hidden', !on); }
 async function loadRows(fromPin = false) {
     if (loading) return loading;
     loading = (async () => {
+        setSyncing(true);
         try {
-            const res = await api({ action: 'all', year });
-            rows = res.data.rows; starts = res.data.starts || {}; people = res.data.people || []; jobs = res.data.jobs || [];
-            role = res.role; ready = true;
-            document.body.classList.toggle('ro', role !== 'full');
-            $('roMsg').classList.toggle('hidden', role === 'full');
-            if (role !== 'full') setTab('list');
+            const res = await api({ action: 'all', year: 0 });
+            applyData(res.data, res.role);
+            try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ d: res.data, role: res.role })); } catch (_) {}
             $('loadErr').classList.add('hidden');
-            renderNext(); renderList(); updateSum();
             return true;
         } catch (e) {
             if (e.code === 'PIN') { showPin(fromPin ? e.message : ''); return false; }
@@ -458,7 +490,7 @@ async function loadRows(fromPin = false) {
             $('loadErr').classList.remove('hidden');
             if (fromPin && $('pin')) $('pinErr').textContent = e.message;
             return false;
-        } finally { loading = null; }
+        } finally { loading = null; setSyncing(false); }
     })();
     return loading;
 }
@@ -481,7 +513,12 @@ function renderList() {
     document.querySelectorAll('#listPfx button').forEach(b => b.className = b.dataset.p === listPfx ? 'on-' + (listPfx || 'all') : '');
 }
 async function saveRow(r, fields) {
-    try { await api({ action: 'update', id: r.id, prefix: r.prefix, fields }); await loadRows(); return true; }
+    try {
+        await api({ action: 'update', id: r.id, prefix: r.prefix, fields });
+        Object.assign(r, fields, fields.job ? { job: fields.job.toUpperCase().replace(/\s+/g, '') } : {});
+        applyYear(); loadRows();
+        return true;
+    }
     catch (e) { if (e.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(e.message)); return false; }
 }
 function editRow(r) {
@@ -541,7 +578,7 @@ function editStarts() {
                 const s = {};
                 bg.querySelectorAll('[data-p]').forEach(i => s[i.dataset.p] = parseInt(i.value, 10) || 0);
                 busy(e.target, true, 'กำลังบันทึก…');
-                try { await api({ action: 'starts', year, starts: s }); close(); loadRows(); }
+                try { await api({ action: 'starts', year, starts: s }); startsAll[year] = s; close(); applyYear(); loadRows(); }
                 catch (err) { busy(e.target, false); if (err.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(err.message)); }
             };
         }
@@ -571,12 +608,13 @@ $('jobQ').onfocus = renderJobList;
 $('jobClear').onclick = clearJob;
 document.addEventListener('click', e => { if (!e.target.closest('#jobList, #jobQ')) $('jobList').classList.add('hidden'); });
 for (let y = year + 1; y >= year - 2; y--) $('yearSel').add(new Option(y, y, false, y === year));
-$('yearSel').onchange = () => { year = +$('yearSel').value; loadRows(); };
+$('yearSel').onchange = () => { year = +$('yearSel').value; if (ready) applyYear(true); else loadRows(); };
 // คนอื่นออกเลขระหว่างเปิดหน้าค้าง → ดึงใหม่ทุก 30 วิ (เฉพาะตอนหน้าจอเปิดอยู่และไม่มีหน้าต่างค้าง)
 setInterval(() => { if (ready && PIN !== null && !$('pin') && !document.querySelector('.modal-bg') && document.visibilityState === 'visible') loadRows(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ready && !$('pin')) loadRows(); });
 renderMe();
 addRow();
+if (PIN) { try { const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null'); if (c && c.d) applyData(c.d, c.role); } catch (_) {} }
 loadRows();
 </script>
 </body>
