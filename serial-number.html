@@ -55,8 +55,11 @@
         .job-row .caret { display:inline-block; transition:transform .15s; color:#94a3b8; }
         .job-row.open .caret { transform:rotate(90deg); color:#ea580c; }
         .detail > td { background:#fff7ed; padding:.15rem .9rem 1.1rem 1.4rem !important; box-shadow: inset 4px 0 0 #f97316; }
-        .cab-grid { display:grid; grid-template-columns: 6.6rem minmax(0,1fr) 4.5rem 8.5rem 2.25rem; gap:.5rem; align-items:center; }
-        @media (max-width: 639px) { .cab-grid { grid-template-columns: 4.9rem minmax(0,1fr) 3rem 1.75rem; gap:.35rem; } .cab-grid .col-prev { display:none; } .cab-grid .seg button { padding:.3rem .45rem; font-size:.8rem; } .cab-grid .inp { padding:.45rem .5rem; } .cab-del { width:1.75rem !important; } }
+        .cab-grid { display:grid; grid-template-columns: 1.6rem 6.6rem minmax(0,1fr) 4.5rem 8.5rem 2.25rem; gap:.5rem; align-items:center; }
+        .cab-chk { width:1.15rem; height:1.15rem; accent-color:#f97316; cursor:pointer; justify-self:center; }
+        .cab-row.off > *:not(:first-child) { opacity:.38; }
+        .cab-row.off .cab-prev { visibility:hidden; }
+        @media (max-width: 639px) { .cab-grid { grid-template-columns: 1.3rem 4.9rem minmax(0,1fr) 3rem 1.75rem; gap:.35rem; } .cab-grid .col-prev { display:none; } .cab-grid .seg button { padding:.3rem .45rem; font-size:.8rem; } .cab-grid .inp { padding:.45rem .5rem; } .cab-del { width:1.75rem !important; } }
         .prev { font-variant-numeric: tabular-nums; font-weight:700; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .fseg button { padding:.35rem .8rem; font-weight:600; font-size:.85rem; color:#64748b; border-radius:.5rem; }
         .fseg button.on { background:#0f172a; color:#fff; }
@@ -147,7 +150,7 @@
                 </div>
                 <div class="bg-white rounded-xl ring-1 ring-orange-200/70 shadow-sm p-3 sm:p-4">
                     <div class="cab-grid text-xs font-semibold text-slate-400 px-1 mb-1.5">
-                        <span>ประเภท</span><span>ตู้</span><span class="text-center">จำนวน</span><span class="col-prev">เลขที่จะได้</span><span></span>
+                        <input type="checkbox" id="chkAll" class="cab-chk" title="เลือกทุกตู้ที่ยังไม่มีเลข" checked><span>ประเภท</span><span>ตู้</span><span class="text-center">จำนวน</span><span class="col-prev">เลขที่จะได้</span><span></span>
                     </div>
                     <div id="cabRows" class="space-y-1.5"></div>
                     <div class="flex items-center gap-1 mt-2">
@@ -315,7 +318,7 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
     if (opt.locked) {   // ตู้นี้มีเลขแล้ว (จาก Calendar) — แสดงเฉย ๆ ไม่ออกซ้ำ
         const list = [].concat(opt.locked), r = list[0];
         row.className = 'cab-locked cab-grid rounded-lg bg-emerald-50/60 px-1 py-1.5';
-        row.innerHTML = `<span class="pl-1"><span class="pfx pfx-${r.prefix} !w-6 !h-6">${r.prefix}</span></span>
+        row.innerHTML = `<span></span><span class="pl-1"><span class="pfx pfx-${r.prefix} !w-6 !h-6">${r.prefix}</span></span>
             <span class="text-slate-600 font-semibold truncate">${esc(name)}</span>
             <span class="text-center text-slate-400">${list.length}</span>
             <span class="prev col-prev text-emerald-700" title="${esc(fmtRange(list))}">${esc(fmtRange(list))}</span>
@@ -325,18 +328,21 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
     }
     row.className = 'cab-row cab-grid';
     if (opt.cabId) row.dataset.cab = opt.cabId;
-    row.innerHTML = `<div class="seg inline-flex">${PFX.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('')}</div>
+    row.innerHTML = `<input type="checkbox" class="cab-chk cab-on" title="รันเลขตู้นี้" checked>
+        <div class="seg inline-flex">${PFX.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('')}</div>
         <input class="inp cab-name" placeholder="ชื่อตู้ เช่น MDB PANEL" value="${esc(name)}">
         <input class="inp cab-qty text-center !px-1" type="number" min="1" max="200" value="${qty}" title="จำนวนตู้">
         <span class="prev col-prev cab-prev text-orange-600"></span>
-        <button type="button" class="cab-del w-9 h-9 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="ลบ">✕</button>`;
+        ${opt.cabId ? '<span></span>' : '<button type="button" class="cab-del w-9 h-9 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="ลบแถวนี้">✕</button>'}`;
     row.dataset.manual = pfx ? '1' : '';
     const setP = p => { row.dataset.p = p; row.querySelectorAll('.seg button').forEach(b => b.className = b.dataset.p === p ? 'on-' + p : ''); updateSum(); };
     row.querySelectorAll('.seg button').forEach(b => b.onclick = () => { row.dataset.manual = '1'; setP(b.dataset.p); });
     const nameEl = row.querySelector('.cab-name');
     nameEl.oninput = () => { if (!row.dataset.manual) setP(guessPrefix(nameEl.value)); else updateSum(); };
     row.querySelector('.cab-qty').oninput = updateSum;
-    row.querySelector('.cab-del').onclick = () => { row.remove(); if (!$('cabRows').querySelector('.cab-row, .cab-locked')) addRow(); updateSum(); };
+    const del = row.querySelector('.cab-del');
+    if (del) del.onclick = () => { row.remove(); if (!$('cabRows').querySelector('.cab-row, .cab-locked')) addRow(); updateSum(); };
+    row.querySelector('.cab-on').onchange = e => { row.classList.toggle('off', !e.target.checked); updateSum(); };
     $('cabRows').appendChild(row);
     setP(pfx || guessPrefix(name));
     return row;
@@ -344,6 +350,7 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
 function readItems() {
     const items = [];
     document.querySelectorAll('.cab-row').forEach(r => {
+        if (!r.querySelector('.cab-on').checked) return;   // ไม่ได้ติ๊ก = ยังไม่รันตู้นี้
         const name = r.querySelector('.cab-name').value.trim();
         const qty = Math.max(0, Math.min(200, parseInt(r.querySelector('.cab-qty').value, 10) || 0));
         if (!name) return;
@@ -359,6 +366,7 @@ function updateSum() {
     const cur = {}; PFX.forEach(p => cur[p] = ready ? nextNumber(p) : 0);   // เลขที่แต่ละแถวจะได้ ตามลำดับแถว — เห็นก่อนกด
     document.querySelectorAll('.cab-row').forEach(r => {
         const el = r.querySelector('.cab-prev'); if (!el) return;
+        if (!r.querySelector('.cab-on').checked) { el.textContent = ''; return; }
         const name = r.querySelector('.cab-name').value.trim(), p = r.dataset.p;
         const qty = Math.max(0, Math.min(200, parseInt(r.querySelector('.cab-qty').value, 10) || 0));
         if (!name || !qty || !ready) { el.textContent = ''; return; }
@@ -370,6 +378,11 @@ function updateSum() {
     $('issueSum').innerHTML = (!items.length && nLocked) ? '<span class="font-semibold text-emerald-700">ทุกตู้ของงานนี้มีเลขแล้ว</span>'
         : !hasJob ? '<span class="text-slate-400">ใส่ Job ก่อน</span>'
         : items.length ? PFX.filter(p => c[p]).map(p => `<span class="pfx pfx-${p} mr-1 !w-6 !h-6">${p}</span>${c[p]} ตู้`).join('<span class="mx-2 text-slate-300">·</span>') : '<span class="text-slate-400">ใส่ชื่อตู้</span>';
+    const rowsAll = [...document.querySelectorAll('.cab-row')], rowsOn = rowsAll.filter(r => r.querySelector('.cab-on').checked);
+    if ($('chkAll')) { $('chkAll').checked = rowsAll.length > 0 && rowsOn.length === rowsAll.length; $('chkAll').indeterminate = rowsOn.length > 0 && rowsOn.length < rowsAll.length; }
+    if (rowsAll.length > 1 && rowsOn.length < rowsAll.length)
+        $('issueSum').innerHTML += `<span class="ml-2 text-slate-400">· เลือก ${rowsOn.length} จาก ${rowsAll.length} ตู้</span>`;
+    if (hasJob && !items.length && rowsAll.length && !rowsOn.length) $('issueSum').innerHTML = '<span class="text-slate-400">ติ๊กตู้ที่จะรันเลข</span>';
     $('btnIssue').disabled = !items.length || !hasJob || !ready || role !== 'full';
     $('btnIssue').textContent = items.length ? `รันเลข ${items.length} ตู้` : 'รันเลข';
 }
@@ -751,6 +764,7 @@ $('btnLock').onclick = lockApp;
 $('fJob').oninput = updateSum;
 $('jobQ').oninput = renderJobsTable;
 $('btnManual').onclick = openManual;
+$('chkAll').onchange = e => { document.querySelectorAll('.cab-row').forEach(r => { r.querySelector('.cab-on').checked = e.target.checked; r.classList.toggle('off', !e.target.checked); }); updateSum(); };
 $('btnSkipOpen').onclick = () => { if (openId && openId !== '__manual') setSkip(openId, true); };
 document.querySelectorAll('#jobFilter button').forEach(b => b.onclick = () => { jobFilter = b.dataset.f; renderJobsTable(); });
 for (let y = year + 1; y >= year - 2; y--) $('yearSel').add(new Option(y, y, false, y === year));
