@@ -63,6 +63,11 @@
         .prev { font-variant-numeric: tabular-nums; font-weight:700; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .fseg button { padding:.35rem .8rem; font-weight:600; font-size:.85rem; color:#64748b; border-radius:.5rem; }
         .fseg button.on { background:#0f172a; color:#fff; }
+        .lg-row { display:grid; grid-template-columns: 7.6rem minmax(0,1fr) 4.4rem 1.2rem; gap:.5rem; align-items:center; padding:.45rem .75rem; }
+        @media (min-width: 640px) { .lg-row { grid-template-columns: 10rem minmax(0,1fr) 6rem 8rem 5rem 2rem; padding-left:1rem; padding-right:1rem; } }
+        .lg-row.void > .lg-sn, .lg-row.void > .lg-sn b, .lg-row.void .lg-cab span { color:#94a3b8; text-decoration:line-through; }
+        .lg-copy { height:2rem; padding:0 .7rem; border-radius:.5rem; box-shadow:0 0 0 1px #e2e8f0; background:#fff; font-size:.85rem; font-weight:600; color:#475569; white-space:nowrap; }
+        .lg-copy:hover { color:#ea580c; }
         .navtab { padding:.35rem .9rem; border-radius:.6rem; font-weight:700; font-size:.9rem; color:rgba(255,255,255,.7); white-space:nowrap; }
         .navtab[aria-selected="true"] { background:#fff; color:#111827; }
     </style>
@@ -147,6 +152,9 @@
         <!-- ===== ทะเบียน ===== -->
         <section id="tab-list" class="hidden">
             <div class="flex flex-wrap items-center gap-2 mb-3">
+                <div id="listSort" class="fseg inline-flex bg-white ring-1 ring-slate-200 rounded-xl p-1">
+                    <button data-s="new">ล่าสุด</button><button data-s="num">ตามเลข</button>
+                </div>
                 <div class="seg inline-flex" id="listPfx">
                     <button data-p="">ทั้งหมด</button><button data-p="M">M</button><button data-p="D">D</button><button data-p="C">C</button>
                 </div>
@@ -154,7 +162,8 @@
                 <label class="text-sm text-slate-500 flex items-center gap-1.5"><input type="checkbox" id="listVoid"> แสดงที่ยกเลิก</label>
                 <button id="btnCsv" class="h-10 px-4 rounded-xl bg-white ring-1 ring-slate-200 font-bold text-slate-600 hover:text-orange-600">Excel (CSV)</button>
             </div>
-            <div class="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm overflow-auto">
+            <div id="listGroups" class="text-sm"></div>
+            <div id="listTable" class="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm overflow-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-slate-500 text-left">
                         <tr><th class="px-3 py-2.5">Serial</th><th class="px-3">Job</th><th class="px-3">Project</th><th class="px-3">Cabinet</th>
@@ -162,8 +171,8 @@
                     </thead>
                     <tbody id="listBody"></tbody>
                 </table>
-                <div id="listEmpty" class="hidden p-8 text-center text-slate-400">ไม่มีรายการ</div>
             </div>
+            <div id="listEmpty" class="hidden p-8 text-center text-slate-400">ไม่มีรายการ</div>
             <div id="listCount" class="text-xs text-slate-400 mt-2"></div>
         </section>
     </main>
@@ -217,7 +226,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmtSerial = r => `${r.prefix}${String(r.number).padStart(3, '0')}`;
 const fmtFull = r => `AVT ${fmtSerial(r)}/${r.year}`;
 const fmtDate = d => d ? d.split('-').reverse().join('/') : '';
-let config = {}, rawJobs = [], allRows = [], startsAll = {}, rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', role = null, ready = false;
+let config = {}, rawJobs = [], allRows = [], startsAll = {}, rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', listSort = localStorage.getItem('serial.sort') === 'num' ? 'num' : 'new', role = null, ready = false;
 let PIN = sessionStorage.getItem(PIN_KEY) || '';
 let me = localStorage.getItem(ME_KEY) || '';
 
@@ -704,17 +713,77 @@ function renderList() {
     const list = rows.filter(r => (!listPfx || r.prefix === listPfx) && (showVoid || r.status === 'active') &&
         (!q || [fmtSerial(r), r.job, r.cabinet, r.project].some(v => String(v).toUpperCase().includes(q))))
         .sort((a, b) => a.prefix === b.prefix ? b.number - a.number : PFX.indexOf(a.prefix) - PFX.indexOf(b.prefix));
+    const byNum = listSort === 'num';
+    const count = byNum ? renderTable(list) : renderGroups(list);
+    $('listTable').classList.toggle('hidden', !byNum || !list.length);
+    $('listGroups').classList.toggle('hidden', byNum || !list.length);
+    $('listEmpty').classList.toggle('hidden', list.length > 0);
+    $('listCount').textContent = list.length ? `${list.length} รายการ${list.length > count ? ` (แสดง ${count} ล่าสุด)` : ''}` : '';
+    $('tab-list').querySelectorAll('.row-edit').forEach(b => b.onclick = () => editRow(rows.find(r => r.id === b.closest('[data-id]').dataset.id)));
+    document.querySelectorAll('#listPfx button').forEach(b => b.className = b.dataset.p === listPfx ? 'on-' + (listPfx || 'all') : '');
+    document.querySelectorAll('#listSort button').forEach(b => b.className = b.dataset.s === listSort ? 'on' : '');
+}
+function renderTable(list) {
     const shown = list.slice(0, 500);
+    $('listGroups').innerHTML = '';
     $('listBody').innerHTML = shown.map(r => `<tr class="border-t border-slate-100 hover:bg-orange-50/40 ${r.status === 'void' ? 'void' : ''}" data-id="${esc(r.id)}">
         <td class="px-3 py-2 whitespace-nowrap"><span class="pfx pfx-${r.prefix} mr-2">${r.prefix}</span><b class="tabular-nums">${fmtSerial(r)}</b></td>
         <td class="px-3 whitespace-nowrap">${esc(r.job)}</td><td class="px-3">${esc(r.project)}</td><td class="px-3">${esc(r.cabinet)}</td>
         <td class="px-3 whitespace-nowrap">${fmtDate(r.delivery_date)}</td>
         <td class="px-3 text-slate-400 whitespace-nowrap">${r.source === 'import' ? 'นำเข้า' : esc(r.by)}</td>
         <td class="px-3 keep"><button class="rw row-edit text-slate-400 hover:text-orange-600 font-bold" title="แก้ไข">⋯</button></td></tr>`).join('');
-    $('listEmpty').classList.toggle('hidden', list.length > 0);
-    $('listCount').textContent = list.length ? `${list.length} รายการ${list.length > shown.length ? ' (แสดง 500 ล่าสุด)' : ''}` : '';
-    $('listBody').querySelectorAll('.row-edit').forEach(b => b.onclick = () => editRow(rows.find(r => r.id === b.closest('tr').dataset.id)));
-    document.querySelectorAll('#listPfx button').forEach(b => b.className = b.dataset.p === listPfx ? 'on-' + (listPfx || 'all') : '');
+    return shown.length;
+}
+// มุมมอง "ล่าสุด": ตู้ของงานเดียวกันอยู่กล่องเดียว งานที่รันล่าสุดอยู่บน (เลขนำเข้าไม่มีเวลารัน → ต่อท้าย เรียงตามเลข)
+const groupKey = r => r.job || r.project || r.id;
+const ranAt = r => r.source === 'web' ? (Date.parse(r.created_at) || 0) : 0;
+const byCab = (a, b) => PFX.indexOf(a.prefix) - PFX.indexOf(b.prefix) || a.number - b.number;
+function renderGroups(list) {
+    const map = new Map();
+    list.forEach(r => { const k = groupKey(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+    const groups = [...map].map(([key, items]) => ({ key, items,
+        at: Math.max(...items.map(ranAt)), top: Math.max(...items.map(r => r.number)) }))
+        .sort((a, b) => b.at - a.at || b.top - a.top);
+    const today = localIso(new Date());
+    const isToday = t => t > 0 && localIso(new Date(t)) === today;
+    let n = 0;
+    const html = [];
+    for (const g of groups) {
+        if (n >= 500) break;
+        n += g.items.length;
+        g.items.sort(byCab);
+        const first = g.items[0];
+        const d = new Date(g.at);
+        const when = !g.at ? '' : `รัน${isToday(g.at) ? 'วันนี้' : ' ' + d.toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} · `;
+        const live = g.items.some(r => r.status === 'active');
+        html.push(`<section class="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm overflow-hidden mb-3">
+            <header class="flex items-center gap-3 px-3 sm:px-4 py-2.5 bg-slate-50">
+                <div class="min-w-0 flex-1"><div class="flex items-baseline gap-x-2 flex-wrap"><b class="num text-base">${esc(first.job || '—')}</b><span class="font-semibold text-slate-500">${esc(first.project)}</span></div>
+                <div class="text-xs font-semibold text-slate-400">${when}${g.items.length} รายการ</div></div>
+                ${live ? `<button class="lg-all h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold whitespace-nowrap" data-key="${esc(g.key)}">คัดลอกทั้งงาน</button>` : ''}</header>
+            ${g.items.map(r => `<div class="lg-row border-t border-slate-100 ${r.status === 'void' ? 'void' : ''}" data-id="${esc(r.id)}">
+                <div class="lg-sn flex items-center gap-2 whitespace-nowrap"><span class="pfx pfx-${r.prefix} shrink-0">${r.prefix}</span><b class="num text-base">${fmtSerial(r)}<span class="text-xs font-semibold text-slate-400">/${r.year}</span></b></div>
+                <div class="lg-cab min-w-0 break-words"><span class="font-semibold text-slate-700">${esc(r.cabinet)}</span>${r.status === 'active' && isToday(ranAt(r)) ? '<i class="ml-2 not-italic text-[.7rem] font-bold text-white bg-orange-500 rounded-md px-1.5 py-0.5 whitespace-nowrap">ใหม่</i>' : ''}</div>
+                <div class="max-sm:hidden num text-slate-500">${fmtDate(r.delivery_date)}</div>
+                <div class="max-sm:hidden text-slate-400 truncate">${r.source === 'import' ? 'นำเข้า' : esc(r.by)}</div>
+                <div class="text-right">${r.status === 'active' ? '<button class="lg-copy">คัดลอก</button>' : ''}</div>
+                <div><button class="rw row-edit text-slate-400 hover:text-orange-600 font-bold" title="แก้ไข">⋯</button></div></div>`).join('')}
+            </section>`);
+    }
+    $('listBody').innerHTML = '';
+    $('listGroups').innerHTML = (html.length ? '<div class="lg-row !py-1 text-xs font-bold text-slate-400"><div>SERIAL</div><div>CABINET</div><div class="max-sm:hidden">DELIVERY</div><div class="max-sm:hidden">รันโดย</div></div>' : '') + html.join('');
+    $('listGroups').querySelectorAll('.lg-copy').forEach(b => b.onclick = () => copyText(b, fmtFull(rows.find(r => r.id === b.closest('[data-id]').dataset.id))));
+    // ทั้งงาน = ทุกเลขที่ใช้งานของงานนั้นในปีที่เลือก ไม่ขึ้นกับตัวกรอง/คำค้น
+    $('listGroups').querySelectorAll('.lg-all').forEach(b => b.onclick = () => copyText(b, rows
+        .filter(r => r.status === 'active' && groupKey(r) === b.dataset.key).sort(byCab)
+        .map(r => `${fmtFull(r)}\t${r.cabinet}\t${r.job}`).join('\n')));
+    return n;
+}
+async function copyText(btn, text) {
+    const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+    try { await navigator.clipboard.writeText(text); btn.textContent = '✓'; }
+    catch (_) { btn.textContent = 'ไม่สำเร็จ'; }
+    setTimeout(() => btn.textContent = label, 1500);
 }
 async function saveRow(r, fields) {
     try {
@@ -808,6 +877,7 @@ function setTab(t) {
 }
 document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.querySelectorAll('#listPfx button').forEach(b => b.onclick = () => { listPfx = b.dataset.p; renderList(); });
+document.querySelectorAll('#listSort button').forEach(b => b.onclick = () => { listSort = b.dataset.s; localStorage.setItem('serial.sort', listSort); renderList(); });
 $('listQ').oninput = renderList;
 $('listVoid').onchange = renderList;
 $('btnCsv').onclick = exportCsv;
