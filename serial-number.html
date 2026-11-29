@@ -654,6 +654,7 @@ const deptNames = () => [...new Set(rawJobs.flatMap(j => (j.depts || []).map(d =
 const mainDept = () => config.mainDept || deptNames().find(n => /nam[e]?plate/i.test(n)) || '';
 const backupDept = () => config.backupDept === '-' ? '' : config.backupDept || deptNames().find(n => /^qc$/i.test(n)) || '';
 function byDept(j) {
+    if (!(j.cabs || []).length) return null;   // ไม่มีตู้ = ไม่มีอะไรให้รันเลข (รายการจอง/งานนอก) → ไม่แสดง
     if (!deptNames().length || !(mainDept() || backupDept())) return j;   // ยังไม่มีข้อมูลแผนกจาก Calendar → แสดงทุกงาน
     const find = n => n && (j.depts || []).find(d => d.n === n);
     const m = find(mainDept()), b = find(backupDept()), use = m || b;
