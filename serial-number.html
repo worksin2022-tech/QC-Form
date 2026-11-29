@@ -654,9 +654,10 @@ const deptNames = () => [...new Set(rawJobs.flatMap(j => (j.depts || []).map(d =
 const mainDept = () => config.mainDept || deptNames().find(n => /nam[e]?plate/i.test(n)) || '';
 const backupDept = () => config.backupDept === '-' ? '' : config.backupDept || deptNames().find(n => /^qc$/i.test(n)) || '';
 function byDept(j) {
-    if (!j.depts || !j.depts.length) return j;   // ข้อมูลจาก Calendar รุ่นเก่า
-    const find = n => n && j.depts.find(d => d.n === n);
+    if (!deptNames().length || !(mainDept() || backupDept())) return j;   // ยังไม่มีข้อมูลแผนกจาก Calendar → แสดงทุกงาน
+    const find = n => n && (j.depts || []).find(d => d.n === n);
     const m = find(mainDept()), b = find(backupDept()), use = m || b;
+    if (!use) return null;   // งานที่ไม่มีทั้งแผนกหลักและแผนกสำรอง → ไม่แสดง (เจ้าของสั่ง 2026-11-29)
     return { ...j, due: (m && m.d) || (b && b.d) || j.end || '', done: !!j.closed || !!(use && use.ok) };
 }
 function applyYear(reselect = false) {
@@ -667,7 +668,7 @@ function applyYear(reselect = false) {
     renderJobsTable();   // ไม่วาดแถวตู้ใหม่ตอนรีเฟรชเบื้องหลัง (ไม่ทับจำนวน/ประเภทที่กำลังแก้)
 }
 function applyData(d, r) {
-    allRows = d.rows || []; people = d.people || []; config = d.config || {}; rawJobs = d.jobs || []; jobs = rawJobs.map(byDept); skips = new Set(d.skips || []);
+    allRows = d.rows || []; people = d.people || []; config = d.config || {}; rawJobs = d.jobs || []; jobs = rawJobs.map(byDept).filter(Boolean); skips = new Set(d.skips || []);
     startsAll = d.startsAll || { [year]: d.starts || {} };
     role = r; ready = true;
     document.body.classList.toggle('ro', role !== 'full');
@@ -789,7 +790,7 @@ function editStarts() {
                 busy(e.target, true, 'กำลังบันทึก…');
                 const cfg = bg.querySelector('#cfgMain') ? { mainDept: bg.querySelector('#cfgMain').value, backupDept: bg.querySelector('#cfgBack').value } : null;
                 try {
-                    if (cfg && (cfg.mainDept !== main || cfg.backupDept !== (back || '-'))) { await api({ action: 'config', config: cfg }); config = cfg; jobs = rawJobs.map(byDept); }
+                    if (cfg && (cfg.mainDept !== main || cfg.backupDept !== (back || '-'))) { await api({ action: 'config', config: cfg }); config = cfg; jobs = rawJobs.map(byDept).filter(Boolean); }
                     await api({ action: 'starts', year, starts: s }); startsAll[year] = s; close(); applyYear(); loadRows();
                 }
                 catch (err) { busy(e.target, false); if (err.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(err.message)); }
