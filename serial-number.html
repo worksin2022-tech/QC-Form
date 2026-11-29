@@ -55,11 +55,11 @@
         .job-row .caret { display:inline-block; transition:transform .15s; color:#94a3b8; }
         .job-row.open .caret { transform:rotate(90deg); color:#ea580c; }
         .detail > td { background:#fff7ed; padding:.15rem .9rem 1.1rem 1.4rem !important; box-shadow: inset 4px 0 0 #f97316; }
-        .cab-grid { display:grid; grid-template-columns: 1.6rem 6.6rem minmax(0,1fr) 4.5rem 8.5rem 2.25rem; gap:.5rem; align-items:center; }
+        .cab-grid { display:grid; grid-template-columns: 1.6rem 6.6rem minmax(0,1fr) 4.5rem 7rem 5rem; gap:.5rem; align-items:center; }
         .cab-chk { width:1.15rem; height:1.15rem; accent-color:#f97316; cursor:pointer; justify-self:center; }
         .cab-row.off > *:not(:first-child) { opacity:.38; }
         .cab-row.off .cab-prev { visibility:hidden; }
-        @media (max-width: 639px) { .cab-grid { grid-template-columns: 1.3rem 4.9rem minmax(0,1fr) 3rem 1.75rem; gap:.35rem; } .cab-grid .col-prev { display:none; } .cab-grid .seg button { padding:.3rem .45rem; font-size:.8rem; } .cab-grid .inp { padding:.45rem .5rem; } .cab-del { width:1.75rem !important; } }
+        @media (max-width: 639px) { .cab-grid { grid-template-columns: 1.3rem 4.9rem minmax(0,1fr) 3rem 4.4rem; gap:.35rem; } .cab-grid .col-prev { display:none; } .cab-grid .seg button { padding:.3rem .45rem; font-size:.8rem; } .cab-grid .inp { padding:.45rem .5rem; } .cab-del { justify-self:center; } }
         .prev { font-variant-numeric: tabular-nums; font-weight:700; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .fseg button { padding:.35rem .8rem; font-weight:600; font-size:.85rem; color:#64748b; border-radius:.5rem; }
         .fseg button.on { background:#0f172a; color:#fff; }
@@ -142,28 +142,6 @@
                 </div>
             </div>
 
-            <!-- ตัวแก้ตู้ (ย้ายไปอยู่ใต้แถวงานที่กางอยู่) -->
-            <div id="editor" class="hidden">
-                <div id="manualFields" class="hidden grid sm:grid-cols-3 gap-3 mb-3 pt-2">
-                    <div><label class="text-xs font-semibold text-slate-500">Job</label><input id="fJob" class="inp mt-1 uppercase" placeholder="SO26110052" autocomplete="off"></div>
-                    <div class="sm:col-span-2"><label class="text-xs font-semibold text-slate-500">Project</label><input id="fProject" class="inp mt-1" autocomplete="off"></div>
-                </div>
-                <div class="bg-white rounded-xl ring-1 ring-orange-200/70 shadow-sm p-3 sm:p-4">
-                    <div class="cab-grid text-xs font-semibold text-slate-400 px-1 mb-1.5">
-                        <input type="checkbox" id="chkAll" class="cab-chk" title="เลือกทุกตู้ที่ยังไม่มีเลข" checked><span>ประเภท</span><span>ตู้</span><span class="text-center">จำนวน</span><span class="col-prev">เลขที่จะได้</span><span></span>
-                    </div>
-                    <div id="cabRows" class="space-y-1.5"></div>
-                    <div class="flex items-center gap-1 mt-2">
-                        <button id="btnAddRow" class="h-9 px-3 rounded-lg text-sm font-bold text-slate-500 hover:text-orange-600 hover:bg-orange-50">+ เพิ่มตู้</button>
-                        <button id="btnPaste" class="h-9 px-3 rounded-lg text-sm font-semibold text-slate-400 hover:text-orange-600 hover:bg-orange-50">วางหลายชื่อ</button>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-3 mt-3">
-                    <div id="issueSum" class="text-sm text-slate-600 flex-1"></div>
-                    <button id="btnSkipOpen" type="button" class="rw sm:hidden text-xs font-semibold text-slate-400 hover:text-slate-700">ไม่ต้องรันเลข</button>
-                    <button id="btnIssue" class="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[.98] transition text-white font-bold shadow-md shadow-orange-500/20 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed">รันเลข</button>
-                </div>
-            </div>
         </section>
 
         <!-- ===== ทะเบียน ===== -->
@@ -189,6 +167,40 @@
             <div id="listCount" class="text-xs text-slate-400 mt-2"></div>
         </section>
     </main>
+
+    <div id="jobModal" class="hidden fixed inset-0 z-[90] bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white w-full max-w-3xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl">
+            <div class="flex items-start gap-3 px-4 sm:px-5 py-4 border-b border-slate-100">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap"><span id="mSo" class="num text-xl font-bold text-slate-900"></span><span id="mDue" class="text-sm font-semibold text-slate-500"></span></div>
+                    <div id="mTitle" class="text-sm text-slate-500"></div>
+                </div>
+                <button id="mClose" type="button" title="ปิด" class="w-9 h-9 shrink-0 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800">✕</button>
+            </div>
+            <div id="editor" class="p-4 sm:p-5 overflow-auto">
+                <div id="manualFields" class="hidden grid sm:grid-cols-3 gap-3 mb-3 pt-2">
+                    <div><label class="text-xs font-semibold text-slate-500">Job</label><input id="fJob" class="inp mt-1 uppercase" placeholder="SO26110052" autocomplete="off"></div>
+                    <div class="sm:col-span-2"><label class="text-xs font-semibold text-slate-500">Project</label><input id="fProject" class="inp mt-1" autocomplete="off"></div>
+                </div>
+                <div class="">
+                    <div class="cab-grid text-xs font-semibold text-slate-400 px-1 mb-1.5">
+                        <input type="checkbox" id="chkAll" class="cab-chk" title="เลือกทุกตู้ที่ยังไม่มีเลข" checked><span>ประเภท</span><span>ตู้</span><span class="text-center">จำนวน</span><span class="col-prev">เลข</span><span></span>
+                    </div>
+                    <div id="cabRows" class="space-y-1.5"></div>
+                    <div class="flex items-center gap-1 mt-2">
+                        <button id="btnAddRow" class="h-9 px-3 rounded-lg text-sm font-bold text-slate-500 hover:text-orange-600 hover:bg-orange-50">+ เพิ่มตู้</button>
+                        <button id="btnPaste" class="h-9 px-3 rounded-lg text-sm font-semibold text-slate-400 hover:text-orange-600 hover:bg-orange-50">วางหลายชื่อ</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 mt-3 pt-4 border-t border-slate-100">
+                    <button id="btnSkipOpen" type="button" class="rw text-sm font-semibold text-slate-400 hover:text-slate-700">งานนี้ไม่ต้องรันเลข</button>
+                    <div id="issueSum" class="text-sm text-slate-600 flex-1 text-right"></div>
+                    
+                    <button id="btnIssue" class="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[.98] transition text-white font-bold shadow-md shadow-orange-500/20 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed">รันเลข</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 <script>
 /* =====================================================================
@@ -326,6 +338,16 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
         $('cabRows').appendChild(row);
         return row;
     }
+    if (opt.skipped) {   // ตู้นี้ไม่ต้องรันเลข
+        row.className = 'cab-skip cab-grid rounded-lg bg-slate-50 px-1 py-1.5';
+        row.innerHTML = `<span></span><span class="pl-1 text-xs font-semibold text-slate-400">—</span>
+            <span class="text-slate-400 truncate">${esc(name)}</span><span></span>
+            <span class="col-prev text-sm text-slate-400">ไม่ต้องรัน</span>
+            <button type="button" class="cab-skipbtn rw h-8 rounded-lg ring-1 ring-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-orange-600">นำกลับ</button>`;
+        row.querySelector('.cab-skipbtn').onclick = () => setCabSkip(row, opt.cabId, name, false);
+        $('cabRows').appendChild(row);
+        return row;
+    }
     row.className = 'cab-row cab-grid';
     if (opt.cabId) row.dataset.cab = opt.cabId;
     row.innerHTML = `<input type="checkbox" class="cab-chk cab-on" title="รันเลขตู้นี้" checked>
@@ -333,15 +355,17 @@ function addRow(name = '', qty = 1, pfx = null, opt = {}) {
         <input class="inp cab-name" placeholder="ชื่อตู้ เช่น MDB PANEL" value="${esc(name)}">
         <input class="inp cab-qty text-center !px-1" type="number" min="1" max="200" value="${qty}" title="จำนวนตู้">
         <span class="prev col-prev cab-prev text-orange-600"></span>
-        ${opt.cabId ? '<span></span>' : '<button type="button" class="cab-del w-9 h-9 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="ลบแถวนี้">✕</button>'}`;
+        ${opt.cabId ? '<button type="button" class="cab-skipbtn rw h-8 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-700 hover:bg-slate-100 whitespace-nowrap" title="ตู้นี้ไม่ต้องรันเลข">ไม่ต้องรัน</button>' : '<button type="button" class="cab-del w-9 h-9 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="ลบแถวนี้">✕</button>'}`;
     row.dataset.manual = pfx ? '1' : '';
     const setP = p => { row.dataset.p = p; row.querySelectorAll('.seg button').forEach(b => b.className = b.dataset.p === p ? 'on-' + p : ''); updateSum(); };
     row.querySelectorAll('.seg button').forEach(b => b.onclick = () => { row.dataset.manual = '1'; setP(b.dataset.p); });
     const nameEl = row.querySelector('.cab-name');
     nameEl.oninput = () => { if (!row.dataset.manual) setP(guessPrefix(nameEl.value)); else updateSum(); };
     row.querySelector('.cab-qty').oninput = updateSum;
+    const sk = row.querySelector('.cab-skipbtn');
+    if (sk) sk.onclick = () => setCabSkip(row, opt.cabId, nameEl.value.trim() || name, true);
     const del = row.querySelector('.cab-del');
-    if (del) del.onclick = () => { row.remove(); if (!$('cabRows').querySelector('.cab-row, .cab-locked')) addRow(); updateSum(); };
+    if (del) del.onclick = () => { row.remove(); if (!$('cabRows').querySelector('.cab-row, .cab-locked, .cab-skip')) addRow(); updateSum(); };
     row.querySelector('.cab-on').onchange = e => { row.classList.toggle('off', !e.target.checked); updateSum(); };
     $('cabRows').appendChild(row);
     setP(pfx || guessPrefix(name));
@@ -362,20 +386,10 @@ function updateSum() {
     const items = readItems();
     const c = { M: 0, D: 0, C: 0 };
     items.forEach(i => c[i.prefix]++);
-    const nLocked = document.querySelectorAll('.cab-locked').length;
-    const cur = {}; PFX.forEach(p => cur[p] = ready ? nextNumber(p) : 0);   // เลขที่แต่ละแถวจะได้ ตามลำดับแถว — เห็นก่อนกด
-    document.querySelectorAll('.cab-row').forEach(r => {
-        const el = r.querySelector('.cab-prev'); if (!el) return;
-        if (!r.querySelector('.cab-on').checked) { el.textContent = ''; return; }
-        const name = r.querySelector('.cab-name').value.trim(), p = r.dataset.p;
-        const qty = Math.max(0, Math.min(200, parseInt(r.querySelector('.cab-qty').value, 10) || 0));
-        if (!name || !qty || !ready) { el.textContent = ''; return; }
-        const a = cur[p], b = a + qty - 1; cur[p] = b + 1;
-        const f = n => p + String(n).padStart(3, '0');
-        el.textContent = qty > 1 ? `${f(a)}–${f(b)}` : f(a);
-    });
+    const nLocked = document.querySelectorAll('.cab-locked').length, nSkip = document.querySelectorAll('.cab-skip').length;
+    // ไม่แสดงเลขที่จะได้ล่วงหน้า (เจ้าของสั่ง 2026-11-29) — ช่องนี้โชว์เฉพาะเลขของตู้ที่รันแล้ว
     const hasJob = !!$('fJob').value.trim();
-    $('issueSum').innerHTML = (!items.length && nLocked) ? '<span class="font-semibold text-emerald-700">ทุกตู้ของงานนี้มีเลขแล้ว</span>'
+    $('issueSum').innerHTML = (!document.querySelector('.cab-row') && (nLocked || nSkip)) ? `<span class="font-semibold text-emerald-700">${nSkip ? 'ไม่เหลือตู้ที่ต้องรัน' : 'ทุกตู้ของงานนี้มีเลขแล้ว'}</span>`
         : !hasJob ? '<span class="text-slate-400">ใส่ Job ก่อน</span>'
         : items.length ? PFX.filter(p => c[p]).map(p => `<span class="pfx pfx-${p} mr-1 !w-6 !h-6">${p}</span>${c[p]} ตู้`).join('<span class="mx-2 text-slate-300">·</span>') : '<span class="text-slate-400">ใส่ชื่อตู้</span>';
     const rowsAll = [...document.querySelectorAll('.cab-row')], rowsOn = rowsAll.filter(r => r.querySelector('.cab-on').checked);
@@ -423,7 +437,7 @@ async function issue() {
         const res = await api({ action: 'allocate', year, job, project, items, by: me, task_id: linked ? linked.id : '' });
         showResult(res.rows || []);
         allRows = allRows.concat(res.rows || []);
-        if (!linked) closeJob();
+        closeJob();
         applyYear(true); // เลขใหม่ขึ้นทันที (ตู้ที่ได้เลขแล้วล็อก)
         loadRows();      // ซิงค์กับชีตเบื้องหลัง
     } catch (e) {
@@ -471,7 +485,7 @@ const normU = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
 const normJob = s => String(s || '').toUpperCase().replace(/\s+/g, '');
 /* เลขของแต่ละตู้ในงาน: ผูกด้วย id ตู้ก่อน ไม่มีค่อยจับจาก Job + ชื่อตู้ (ตู้ชื่อซ้ำกันได้คนละเลข) */
 function serialsOfJob(j) {
-    const act = rows.filter(r => r.status === 'active' && r.year === year);
+    const act = allRows.filter(r => r.status === 'active');   // ทุกปี: ตู้ที่มีเลขแล้วไม่ว่าปีไหน = ไม่ต้องรันซ้ำตอนข้ามปี
     const used = new Set(), out = new Map();
     j.cabs.forEach(c => {
         const list = act.filter(x => x.cabinet_id && x.cabinet_id === c.id);
@@ -485,13 +499,13 @@ function serialsOfJob(j) {
     return out;   // Map(cabinet id → [rows])
 }
 const jobLabel = j => `${j.so || '(ไม่มี SO)'} · ${j.title}`;
-function fmtRange(list) {
-    const xs = [...list].sort((a, b) => a.prefix === b.prefix ? a.number - b.number : PFX.indexOf(a.prefix) - PFX.indexOf(b.prefix));
+function fmtRange(list) {   // "M601, D855–D859" · เลขคนละปีกับที่เลือก ต่อท้าย /ปี
+    const xs = [...list].sort((a, b) => a.year - b.year || (a.prefix === b.prefix ? a.number - b.number : PFX.indexOf(a.prefix) - PFX.indexOf(b.prefix)));
     const out = [];
     for (let i = 0; i < xs.length; i++) {
         let k = i;
-        while (k + 1 < xs.length && xs[k + 1].prefix === xs[i].prefix && xs[k + 1].number === xs[k].number + 1) k++;
-        out.push(k > i ? `${fmtSerial(xs[i])}–${fmtSerial(xs[k])}` : fmtSerial(xs[i]));
+        while (k + 1 < xs.length && xs[k + 1].year === xs[i].year && xs[k + 1].prefix === xs[i].prefix && xs[k + 1].number === xs[k].number + 1) k++;
+        out.push((k > i ? `${fmtSerial(xs[i])}–${fmtSerial(xs[k])}` : fmtSerial(xs[i])) + (xs[i].year !== year ? `/${xs[i].year}` : ''));
         i = k;
     }
     return out.join(', ');
@@ -505,13 +519,14 @@ const daysFrom = (a, b) => Math.round((Date.parse(b + 'T00:00:00') - Date.parse(
 const localIso = v => { const d = new Date(v); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function jobInfo(j) {
     const have = serialsOfJob(j), list = [].concat(...have.values());
-    return { j, n: have.size, all: j.cabs.length, list };
+    const skipped = j.cabs.filter(c => !have.has(c.id) && skips.has(cabKey(j, c.id))).length;   // ตู้ที่ตั้ง "ไม่ต้องรัน" ไม่นับ
+    return { j, n: have.size, all: j.cabs.length - skipped, total: j.cabs.length, list };
 }
 function renderJobsTable() {
     const t0 = todayIso(), q = normU($('jobQ').value);
     const infos = jobs.map(jobInfo);
     const isTodo = x => !x.j.done && !x.j.hold && !skips.has(x.j.id) && x.all > 0 && x.n < x.all;
-    const isDone = x => x.all > 0 && x.n >= x.all;
+    const isDone = x => x.total > 0 && x.n >= x.all;
     document.querySelector('[data-n="todo"]').textContent = `(${infos.filter(isTodo).length})`;
     document.querySelector('[data-n="done"]').textContent = `(${infos.filter(isDone).length})`;
     document.querySelectorAll('#jobFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === jobFilter));
@@ -520,14 +535,10 @@ function renderJobsTable() {
     list.sort(jobFilter === 'done'
         ? (a, b) => (b.j.due || '').localeCompare(a.j.due || '')
         : (a, b) => (a.j.due || '9999').localeCompare(b.j.due || '9999') || (a.j.so || '').localeCompare(b.j.so || ''));
-    const editor = $('editor');
-    document.body.appendChild(editor);   // เก็บไว้ก่อนวาดตารางใหม่
-    const manualRow = openId === '__manual' ? `<tr class="job-row open" data-id="__manual"><td><span class="caret">▸</span></td>
-        <td colspan="6" class="font-bold text-slate-800">งานที่ไม่มีในปฏิทิน <span class="font-normal text-slate-400">— กรอก Job / Project / ตู้ เอง</span></td></tr>
-        <tr class="detail"><td colspan="7" data-slot></td></tr>` : '';
+    const manualRow = '';
     $('jobBody').innerHTML = manualRow + list.map(x => {
         const j = x.j, open = j.id === openId;
-        const skip = skips.has(j.id), full = x.all > 0 && x.n >= x.all, off = j.done || j.hold || skip;
+        const skip = skips.has(j.id), full = x.total > 0 && x.n >= x.all, off = j.done || j.hold || skip;
         const days = j.due ? daysFrom(t0, j.due) : null;
         const st = full ? 'st-done' : off ? 'st-off' : days !== null && days < 0 ? 'st-late' : days !== null && days <= 7 ? 'st-soon' : 'st-ok';
         const dueHtml = !j.due ? '<span class="text-slate-300">—</span>'
@@ -536,19 +547,17 @@ function renderJobsTable() {
         const pct = x.all ? Math.round(x.n / x.all * 100) : 0;
         const prog = full ? `<span class="text-emerald-700 font-bold text-sm">ครบ ✓</span>`
             : `<span class="num text-sm font-semibold ${x.n ? 'text-amber-700' : 'text-slate-500'}">${x.n}/${x.all}</span><div class="bar"><i style="width:${pct}%"></i></div>`;
-        const action = full ? `<span class="text-xs text-slate-500 num">${esc(fmtRange(x.list))}</span>`
+        const action = full && x.list.length ? `<span class="text-xs text-slate-500 num">${esc(fmtRange(x.list))}</span>`
             : skip ? `<button type="button" data-unskip class="rw h-8 px-3 rounded-lg ring-1 ring-slate-200 text-slate-600 hover:text-orange-600 font-semibold text-sm whitespace-nowrap">นำกลับ</button>`
-            : `<span class="inline-flex items-center gap-1">${open ? '' : `<button type="button" data-run class="rw h-8 px-3.5 rounded-lg ${x.n ? 'ring-1 ring-orange-300 text-orange-700 hover:bg-orange-50' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'} font-bold text-sm whitespace-nowrap">${x.n ? 'รันที่เหลือ' : 'รันเลข'}</button>`}
-               <button type="button" data-skip title="งานนี้ไม่ต้องรันเลข (ซ่อนจาก ยังไม่ครบ)" class="rw h-8 px-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap">ไม่ต้องรัน</button></span>`;
+            : '<span class="text-slate-300 text-2xl leading-none">›</span>';
         return `<tr class="job-row ${st} border-t border-slate-100 ${open ? 'open' : ''} ${off ? 'text-slate-400' : ''}" data-id="${esc(j.id)}">
-            <td><span class="caret">▸</span></td>
+            <td></td>
             <td class="whitespace-nowrap"><span class="num font-bold ${off ? '' : 'text-slate-900'}">${esc(j.so || '(ไม่มี SO)')}</span><div class="md:hidden text-xs text-slate-500 truncate max-w-[11rem]">${esc(j.title)}</div></td>
             <td class="hidden md:table-cell ${off ? '' : 'text-slate-700'}">${esc(j.title)}${skip ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">ไม่ต้องรันเลข</span>' : j.hold ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เลื่อนส่ง</span>' : j.done ? ' <span class="text-[11px] font-semibold bg-slate-100 text-slate-500 rounded px-1.5 py-0.5 ml-1">เสร็จแล้ว</span>' : ''}</td>
             <td class="whitespace-nowrap">${dueHtml}</td>
-            <td class="hidden sm:table-cell text-center num text-slate-600">${x.all}</td>
+            <td class="hidden sm:table-cell text-center num text-slate-600">${x.total}</td>
             <td class="whitespace-nowrap">${prog}</td>
-            <td class="text-right hidden sm:table-cell">${action}</td></tr>
-            ${open ? '<tr class="detail"><td colspan="7" data-slot></td></tr>' : ''}`;
+            <td class="text-right hidden sm:table-cell">${action}</td></tr>`;
     }).join('');
     // แถบสรุป
     const todo = infos.filter(isTodo);
@@ -557,12 +566,10 @@ function renderJobsTable() {
     $('stToday').textContent = allRows.filter(r => r.source === 'web' && r.status === 'active' && String(r.created_at) && localIso(r.created_at) === t0).length;
     $('jobEmptyBox').classList.toggle('hidden', list.length > 0 || openId === '__manual');
     $('jobEmpty').textContent = !jobs.length ? 'ยังไม่มีรายการงานจาก QC Calendar' : q ? 'ไม่พบงาน' : jobFilter === 'todo' ? 'ทุกงานมีเลขครบแล้ว' : 'ไม่มีรายการ';
-    const slot = $('jobBody').querySelector('[data-slot]');
-    if (slot) { slot.appendChild(editor); editor.classList.remove('hidden'); } else editor.classList.add('hidden');
+    showModal();
     $('jobBody').querySelectorAll('.job-row').forEach(tr => tr.onclick = e => {
         const id = tr.dataset.id;
         if (e.target.closest('[data-skip], [data-unskip]')) { e.stopPropagation(); setSkip(id, !!e.target.closest('[data-skip]')); return; }
-        if (id === openId && !e.target.closest('[data-run]')) { closeJob(); return; }
         if (id === '__manual') return;
         const j = jobs.find(x => x.id === id);
         if (j) openJob(j);
@@ -577,6 +584,31 @@ async function setSkip(id, on) {
     catch (e) {
         if (on) skips.delete(id); else skips.add(id);
         renderJobsTable();
+        if (e.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(e.message));
+    }
+}
+function showModal() {
+    $('jobModal').classList.toggle('hidden', !openId);
+    document.body.style.overflow = openId ? 'hidden' : '';
+    if (!openId) return;
+    const j = openId === '__manual' ? null : jobs.find(x => x.id === openId) || selJob;
+    $('mSo').textContent = j ? j.so || '(ไม่มี SO)' : 'งานที่ไม่มีในปฏิทิน';
+    $('mTitle').textContent = j ? j.title : '';
+    $('mDue').textContent = j && j.due ? 'กำหนด ' + shortDate(j.due) : '';
+    $('btnSkipOpen').classList.toggle('hidden', !j || skips.has(j.id));
+}
+/* ตู้เดียวในงานไม่ต้องรันเลข — เก็บในแท็บเดียวกับงาน ด้วย id "งาน|ตู้" (Code.gs ไม่ต้องแก้) */
+const cabKey = (j, cabId) => `${j.id}|${cabId}`;
+async function setCabSkip(row, cabId, name, on) {
+    const j = selJob; if (!j) return;
+    const key = cabKey(j, cabId);
+    const swap = (old, skipped) => { const neu = addRow(name, 1, null, { cabId, skipped }); old.replaceWith(neu); updateSum(); renderJobsTable(); return neu; };
+    if (on) skips.add(key); else skips.delete(key);
+    const neu = swap(row, on);
+    try { await api({ action: 'skip', task_id: key, so: j.so, title: `${j.title} — ${name}`, by: me, skip: on }); }
+    catch (e) {
+        if (on) skips.delete(key); else skips.add(key);
+        if (neu.isConnected) swap(neu, !on); else renderJobsTable();
         if (e.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(e.message));
     }
 }
@@ -607,13 +639,14 @@ function selectJob(j) {
     $('fJob').value = j.so; $('fProject').value = j.title;
     const have = serialsOfJob(j);
     $('cabRows').innerHTML = '';
-    j.cabs.forEach(c => addRow(c.name, 1, null, have.has(c.id) ? { locked: have.get(c.id) } : { cabId: c.id }));
+    j.cabs.forEach(c => addRow(c.name, 1, null, have.has(c.id) ? { locked: have.get(c.id) } : { cabId: c.id, skipped: skips.has(cabKey(j, c.id)) }));
     if (!j.cabs.length) addRow();
     updateSum();
 }
 
 /* ---------- ทะเบียน ---------- */
 let loading = null;
+const loadedYears = new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1]);
 const CACHE_KEY = 'serial.cache';   // sessionStorage: ข้อมูลล่าสุดของแท็บนี้ (หายเมื่อปิดแท็บ เหมือน PIN)
 /* ทุกปีโหลดครั้งเดียว → เปลี่ยนปีแค่กรองในเครื่อง (Apps Script ตอบครั้งละ ~3 วิ) */
 function applyYear(reselect = false) {
@@ -638,7 +671,7 @@ async function loadRows(fromPin = false) {
     loading = (async () => {
         setSyncing(true);
         try {
-            const res = await api({ action: 'all', year: 0 });
+            const res = await api({ action: 'all', years: [...loadedYears] });   // เฉพาะปีที่ใช้ (ปีก่อน/ปีนี้/ปีหน้า + ปีที่เคยเลือกดู)
             applyData(res.data, res.role);
             try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ d: res.data, role: res.role })); } catch (_) {}
             $('loadErr').classList.add('hidden');
@@ -764,11 +797,18 @@ $('btnLock').onclick = lockApp;
 $('fJob').oninput = updateSum;
 $('jobQ').oninput = renderJobsTable;
 $('btnManual').onclick = openManual;
+$('mClose').onclick = closeJob;
+$('jobModal').onclick = e => { if (e.target === $('jobModal')) closeJob(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId && !document.querySelector('.modal-bg')) closeJob(); });
 $('chkAll').onchange = e => { document.querySelectorAll('.cab-row').forEach(r => { r.querySelector('.cab-on').checked = e.target.checked; r.classList.toggle('off', !e.target.checked); }); updateSum(); };
 $('btnSkipOpen').onclick = () => { if (openId && openId !== '__manual') setSkip(openId, true); };
 document.querySelectorAll('#jobFilter button').forEach(b => b.onclick = () => { jobFilter = b.dataset.f; renderJobsTable(); });
-for (let y = year + 1; y >= year - 2; y--) $('yearSel').add(new Option(y, y, false, y === year));
-$('yearSel').onchange = () => { year = +$('yearSel').value; if (ready) applyYear(true); else loadRows(); };
+for (let y = year + 1; y >= 2026; y--) $('yearSel').add(new Option(y, y, false, y === year));   // ทะเบียนเริ่มปี 2026
+$('yearSel').onchange = () => {
+    year = +$('yearSel').value;
+    if (ready) applyYear(true);
+    if (!ready || !loadedYears.has(year)) { loadedYears.add(year); Promise.resolve(loading).then(() => loadRows()); }   // ปีเก่าโหลดตอนเลือก
+};
 // คนอื่นรันเลขระหว่างเปิดหน้าค้าง → ดึงใหม่ทุก 30 วิ (เฉพาะตอนหน้าจอเปิดอยู่และไม่มีหน้าต่างค้าง)
 setInterval(() => { if (ready && PIN !== null && !$('pin') && !document.querySelector('.modal-bg') && document.visibilityState === 'visible') loadRows(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ready && !$('pin')) loadRows(); });
