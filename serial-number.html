@@ -82,7 +82,7 @@
                 <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
                     <span id="syncDot" class="hidden text-xs text-white/60 whitespace-nowrap max-sm:!hidden">กำลังอัปเดต…</span>
                     <select id="yearSel" title="ปี" class="h-9 sm:h-10 rounded-xl bg-white/10 ring-1 ring-white/15 px-1 sm:px-2 font-bold text-white [&>option]:text-slate-900"></select>
-                    <button id="btnStart" title="เลขเริ่มต้น" class="rw w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 ring-1 ring-white/15 flex items-center justify-center">
+                    <button id="btnStart" title="ตั้งค่า" class="rw w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 ring-1 ring-white/15 flex items-center justify-center">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.3 4.3a1.7 1.7 0 013.4 0 1.7 1.7 0 002.6 1.1 1.7 1.7 0 012.3 2.3 1.7 1.7 0 001.1 2.6 1.7 1.7 0 010 3.4 1.7 1.7 0 00-1.1 2.6 1.7 1.7 0 01-2.3 2.3 1.7 1.7 0 00-2.6 1.1 1.7 1.7 0 01-3.4 0 1.7 1.7 0 00-2.6-1.1 1.7 1.7 0 01-2.3-2.3 1.7 1.7 0 00-1.1-2.6 1.7 1.7 0 010-3.4 1.7 1.7 0 001.1-2.6 1.7 1.7 0 012.3-2.3 1.7 1.7 0 002.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                     <button id="btnMe" class="h-9 sm:h-10 px-2 sm:px-3 rounded-xl bg-white/10 hover:bg-white/20 ring-1 ring-white/15 font-semibold text-sm truncate max-w-[4.5rem] sm:max-w-[9rem]"></button>
@@ -133,7 +133,7 @@
 
             <div class="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm overflow-x-auto">
                 <table class="jt w-full text-sm">
-                    <thead><tr><th class="w-6 sm:w-8"></th><th>SO</th><th class="hidden md:table-cell">ชื่องาน</th><th class="whitespace-nowrap" title="วันแผนก Nameplate/Poly ใน QC Calendar (ไม่มี → วัน QC → วันจบงาน)">กำหนด</th><th class="hidden sm:table-cell text-center">ตู้</th><th>เลข</th><th class="text-right hidden sm:table-cell"></th></tr></thead>
+                    <thead><tr><th class="w-6 sm:w-8"></th><th>SO</th><th class="hidden md:table-cell">ชื่องาน</th><th class="whitespace-nowrap" title="วันของแผนกที่ตั้งใน ⚙ (แผนกหลัก → แผนกสำรอง → วันจบงาน)">กำหนด</th><th class="hidden sm:table-cell text-center">ตู้</th><th>เลข</th><th class="text-right hidden sm:table-cell"></th></tr></thead>
                     <tbody id="jobBody"></tbody>
                 </table>
                 <div id="jobEmptyBox" class="hidden py-12 text-center">
@@ -217,7 +217,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmtSerial = r => `${r.prefix}${String(r.number).padStart(3, '0')}`;
 const fmtFull = r => `AVT ${fmtSerial(r)}/${r.year}`;
 const fmtDate = d => d ? d.split('-').reverse().join('/') : '';
-let allRows = [], startsAll = {}, rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', role = null, ready = false;
+let config = {}, rawJobs = [], allRows = [], startsAll = {}, rows = [], starts = {}, people = [], jobs = [], selJob = null, year = new Date().getFullYear(), listPfx = '', role = null, ready = false;
 let PIN = sessionStorage.getItem(PIN_KEY) || '';
 let me = localStorage.getItem(ME_KEY) || '';
 
@@ -649,6 +649,16 @@ let loading = null;
 const loadedYears = new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1]);
 const CACHE_KEY = 'serial.cache';   // sessionStorage: ข้อมูลล่าสุดของแท็บนี้ (หายเมื่อปิดแท็บ เหมือน PIN)
 /* ทุกปีโหลดครั้งเดียว → เปลี่ยนปีแค่กรองในเครื่อง (Apps Script ตอบครั้งละ ~3 วิ) */
+/* ---------- แผนกที่ใช้ (⚙): วันกำหนด + สถานะเสร็จ มาจากแผนกหลัก → ไม่มีในงานนั้นใช้แผนกสำรอง ---------- */
+const deptNames = () => [...new Set(rawJobs.flatMap(j => (j.depts || []).map(d => d.n)))].filter(Boolean).sort();
+const mainDept = () => config.mainDept || deptNames().find(n => /nam[e]?plate/i.test(n)) || '';
+const backupDept = () => config.backupDept === '-' ? '' : config.backupDept || deptNames().find(n => /^qc$/i.test(n)) || '';
+function byDept(j) {
+    if (!j.depts || !j.depts.length) return j;   // ข้อมูลจาก Calendar รุ่นเก่า
+    const find = n => n && j.depts.find(d => d.n === n);
+    const m = find(mainDept()), b = find(backupDept()), use = m || b;
+    return { ...j, due: (m && m.d) || (b && b.d) || j.end || '', done: !!j.closed || !!(use && use.ok) };
+}
 function applyYear(reselect = false) {
     rows = allRows.filter(r => r.year === year);
     starts = startsAll[year] || {};
@@ -657,7 +667,7 @@ function applyYear(reselect = false) {
     renderJobsTable();   // ไม่วาดแถวตู้ใหม่ตอนรีเฟรชเบื้องหลัง (ไม่ทับจำนวน/ประเภทที่กำลังแก้)
 }
 function applyData(d, r) {
-    allRows = d.rows || []; people = d.people || []; jobs = d.jobs || []; skips = new Set(d.skips || []);
+    allRows = d.rows || []; people = d.people || []; config = d.config || {}; rawJobs = d.jobs || []; jobs = rawJobs.map(byDept); skips = new Set(d.skips || []);
     startsAll = d.startsAll || { [year]: d.starts || {} };
     role = r; ready = true;
     document.body.classList.toggle('ro', role !== 'full');
@@ -759,7 +769,14 @@ function exportCsv() {
     a.click();
 }
 function editStarts() {
-    modal(`<div class="font-bold text-lg text-slate-800 mb-4">เลขเริ่มต้นปี ${year}</div>
+    const names = deptNames(), main = mainDept(), back = backupDept();
+    const opts = sel => names.map(n => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    modal(`<div class="font-bold text-lg text-slate-800 mb-3">ดึงข้อมูลจากแผนก (QC Calendar)</div>
+        ${names.length ? `<div class="grid grid-cols-2 gap-3 mb-5">
+            <div><label class="text-sm font-semibold text-slate-600">แผนกหลัก</label><select id="cfgMain" class="inp mt-1">${opts(main)}</select></div>
+            <div><label class="text-sm font-semibold text-slate-600">แผนกสำรอง</label><select id="cfgBack" class="inp mt-1"><option value="-" ${back ? '' : 'selected'}>ไม่ใช้</option>${opts(back)}</select></div></div>`
+            : '<div class="text-sm text-slate-400 mb-5">ยังไม่มีข้อมูลแผนกจาก QC Calendar</div>'}
+        <div class="font-bold text-lg text-slate-800 mb-3 pt-4 border-t border-slate-100">เลขเริ่มต้นปี ${year}</div>
         <div class="grid grid-cols-3 gap-3">${PFX.map(p => `<div><div class="pfx pfx-${p} mb-1">${p}</div>
             <input data-p="${p}" type="number" min="1" class="inp text-center font-bold" value="${starts[p] || ''}" placeholder="${nextNumber(p)}"></div>`).join('')}</div>
         <div class="flex justify-end gap-2 mt-5"><button data-x class="h-11 px-4 rounded-xl ring-1 ring-slate-200 font-bold text-slate-600">ยกเลิก</button>
@@ -770,7 +787,11 @@ function editStarts() {
                 const s = {};
                 bg.querySelectorAll('[data-p]').forEach(i => s[i.dataset.p] = parseInt(i.value, 10) || 0);
                 busy(e.target, true, 'กำลังบันทึก…');
-                try { await api({ action: 'starts', year, starts: s }); startsAll[year] = s; close(); applyYear(); loadRows(); }
+                const cfg = bg.querySelector('#cfgMain') ? { mainDept: bg.querySelector('#cfgMain').value, backupDept: bg.querySelector('#cfgBack').value } : null;
+                try {
+                    if (cfg && (cfg.mainDept !== main || cfg.backupDept !== (back || '-'))) { await api({ action: 'config', config: cfg }); config = cfg; jobs = rawJobs.map(byDept); }
+                    await api({ action: 'starts', year, starts: s }); startsAll[year] = s; close(); applyYear(); loadRows();
+                }
                 catch (err) { busy(e.target, false); if (err.code === 'PIN') lockApp(); else info('บันทึกไม่สำเร็จ', esc(err.message)); }
             };
         }
