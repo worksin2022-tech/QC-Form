@@ -4854,8 +4854,10 @@
                     e.preventDefault();
                     e.stopPropagation();
                     // General Check: ถามว่าจะใช้แบบทั่วไป หรือแบบตู้ RMU
-                    const choice = modId === 'mod_general' ? await askRmuChoice() : null;
-                    if (modId === 'mod_general' && !choice) return;   // กดปิด = ไม่เพิ่ม
+                    // หัวข้ออื่น: ถามยืนยันก่อนเพิ่ม (ตอนติ๊กครั้งแรกไม่ถาม)
+                    const choice = modId === 'mod_general' ? await askRmuChoice()
+                                 : (await askAddModuleBlock(modId, action.label) ? 'add' : null);
+                    if (!choice) return;   // กดปิด = ไม่เพิ่ม
                     action.fn();
                     if (choice === 'rmu') await applyRmuTemplate(`gen_${genCount}`);   // ชุดที่เพิ่งเพิ่ม
                     markUnsaved(); // 🌟 เพิ่มหัวข้อ = การแก้ที่ยังไม่บันทึกเข้า history
@@ -5530,25 +5532,25 @@
         }
         // เพิ่ม General Check (กด + / ติ๊กหัวข้อ) → ถามว่าจะใช้แบบทั่วไป หรือแบบตู้ RMU
         // ป๊อปอัปเลือกแบบฟอร์ม (การ์ด 2 ใบ) → 'general' | 'rmu' | null (กดปิด/Esc/คลิกนอกกรอบ)
-        function askRmuChoice() {
+        // ป๊อปอัปการ์ดตัวเลือก (ใช้ร่วมทุกหัวข้อ) → ค่า data-choice ของการ์ดที่กด | null (✕/Esc/คลิกนอกกรอบ)
+        function askChoiceCards(title, cards) {
             return new Promise(resolve => {
                 const ov = document.createElement('div');
                 ov.className = 'no-print fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm';
-                const card = (val, icon, iconCls, label, sub) => `
-                    <button type="button" data-choice="${val}" class="group flex flex-col items-center gap-3 p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50 hover:-translate-y-0.5 hover:shadow-lg transition-all outline-none focus-visible:border-orange-400">
-                        <span class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${iconCls}">${icon}</span>
-                        <span class="text-base font-bold text-slate-800 group-hover:text-orange-600">${label}</span>
-                        <span class="text-xs font-medium text-slate-400">${sub}</span>
+                const card = c => `
+                    <button type="button" data-choice="${c.val}" class="group flex flex-col items-center gap-3 p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50 hover:-translate-y-0.5 hover:shadow-lg transition-all outline-none focus-visible:border-orange-400">
+                        <span class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${c.iconCls || 'bg-slate-100 text-slate-600'}"><i class="fa-solid ${c.icon}"></i></span>
+                        <span class="text-base font-bold text-slate-800 group-hover:text-orange-600">${c.label}</span>
+                        <span class="text-xs font-medium text-slate-400">${c.sub || ''}</span>
                     </button>`;
                 ov.innerHTML = `
-                    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+                    <div class="w-full ${cards.length > 1 ? 'max-w-md' : 'max-w-xs'} bg-white rounded-3xl shadow-2xl overflow-hidden">
                         <div class="flex items-center justify-between px-6 pt-5 pb-3">
-                            <h3 class="text-lg font-bold text-slate-800">เพิ่ม General Check</h3>
+                            <h3 class="text-lg font-bold text-slate-800">${title}</h3>
                             <button type="button" data-choice="" class="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center" title="ปิด"><i class="fa-solid fa-xmark"></i></button>
                         </div>
-                        <div class="grid grid-cols-2 gap-3 px-6 pb-6">
-                            ${card('general', '<i class="fa-solid fa-clipboard-check"></i>', 'bg-slate-100 text-slate-600', 'ตู้ MDB', 'General Check')}
-                            ${card('rmu', '<i class="fa-solid fa-clipboard-check"></i>', 'bg-slate-100 text-slate-600', 'ตู้ RMU', 'General Check')}
+                        <div class="grid ${cards.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-3 px-6 pb-6">
+                            ${cards.map(card).join('')}
                         </div>
                     </div>`;
                 const done = v => { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v || null); };
@@ -5561,6 +5563,32 @@
                 document.addEventListener('keydown', onKey, true);
                 document.body.appendChild(ov);
             });
+        }
+        // General Check → 'general' | 'rmu' | null
+        function askRmuChoice() {
+            return askChoiceCards('เพิ่ม General Check', [
+                { val: 'general', icon: 'fa-clipboard-check', label: 'ตู้ MDB', sub: 'General Check' },
+                { val: 'rmu',     icon: 'fa-clipboard-check', label: 'ตู้ RMU', sub: 'General Check' }
+            ]);
+        }
+        // นับชุดที่มีอยู่ของหัวข้อ (ไว้แสดง "ชุดที่ N" ในป๊อปอัป)
+        function countModuleBlocks(modId) {
+            const info = getSubContainerInfo(modId);
+            if (!info) return 0;
+            const pfx = { 'mod_before': 'block_bf_', 'mod_cleaning': 'block_cl_', 'mod_after': 'block_af_', 'mod_blank': 'block_blk_' }[modId];
+            let n = 0;
+            document.querySelectorAll('.' + info.cls).forEach(b => {
+                if (info.cls === 'photo-group-block' && (!pfx || !b.id || !b.id.startsWith(pfx))) return;
+                n++;
+            });
+            return n;
+        }
+        // ปุ่ม + หัวข้ออื่น ๆ → ถามก่อนเพิ่ม (กันกดพลาด) → true | false
+        async function askAddModuleBlock(modId, label) {
+            const n = countModuleBlocks(modId) + 1;
+            return !!(await askChoiceCards('เพิ่มหัวข้อ', [
+                { val: 'add', icon: 'fa-plus', iconCls: 'bg-orange-100 text-orange-600', label, sub: `ชุดที่ ${n}` }
+            ]));
         }
         // ถามเฉพาะตอนผู้ใช้ติ๊ก checkbox เอง (AI import / โหลดงาน เรียก toggleModule ตรง ๆ → ไม่ถาม)
         async function askRmuForNewGeneral() {
