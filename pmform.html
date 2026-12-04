@@ -531,6 +531,7 @@
         .photo-box:hover .delete-photo-btn { opacity: 1; }
         .delete-photo-btn:hover { background: #dc2626; transform: scale(1.05); }
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn { font-size: 0; }
+        .rmu-tpl-btn { display: none !important; }   /* ปุ่มเดิมในชุดที่บันทึกไว้ — ย้ายไปถามตอนกด + แทน */
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn > i { font-size: 12px; }
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn::after { content: "ลบช่อง"; font-size: 12px; }
 
@@ -4731,7 +4732,7 @@
                         if (moduleId === 'mod_before') addPhotoGroup('bf');
                         else if (moduleId === 'mod_cleaning') addPhotoGroup('cl');
                         else if (moduleId === 'mod_after') addPhotoGroup('af');
-                        else if (moduleId === 'mod_general') addGeneralCheckBlock();
+                        else if (moduleId === 'mod_general') { addGeneralCheckBlock(); askRmuForNewGeneral(); }
                         else if (moduleId === 'mod_insulation') addInsulationBlock();
                         else if (moduleId === 'mod_dielectric') addDielectricBlock();
                         else if (moduleId === 'mod_grounding') addGroundingBlock();
@@ -4844,10 +4845,14 @@
                 btn.className = `sidebar-quick-add-btn w-6 h-6 rounded-md ${action.cls} text-[11px] font-black flex items-center justify-center transition-colors shadow-sm shrink-0`;
                 btn.innerHTML = '<i class="fa-solid fa-plus text-[10px]"></i>';
                 btn.title = `เพิ่ม ${action.label}`;
-                btn.addEventListener('click', (e) => {
+                btn.addEventListener('click', async (e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    // General Check: ถามว่าจะใช้แบบทั่วไป หรือแบบตู้ RMU
+                    const choice = modId === 'mod_general' ? await askRmuChoice() : null;
+                    if (modId === 'mod_general' && !choice) return;   // กดปิด = ไม่เพิ่ม
                     action.fn();
+                    if (choice === 'rmu') await applyRmuTemplate(`gen_${genCount}`);   // ชุดที่เพิ่งเพิ่ม
                     markUnsaved(); // 🌟 เพิ่มหัวข้อ = การแก้ที่ยังไม่บันทึกเข้า history
                     saveDraft();
                     showToast(`เพิ่ม ${action.label} แล้ว`);
@@ -5372,7 +5377,6 @@
                             <h3 class="text-xl font-bold text-slate-800 block-base-title" contenteditable="true" spellcheck="false">General Check</h3>
                         </div>
                         <div class="flex gap-2">
-                            <button onclick="applyRmuTemplate('${prefix}', this)" class="rmu-tpl-btn bg-white border-2 border-slate-400 hover:bg-slate-50 text-slate-600 px-3 py-1.5 rounded-lg text-sm font-bold no-print shadow-sm transition-colors flex items-center gap-2"><i class="fa-solid fa-bolt"></i> ตู้ RMU</button>
                             <button onclick="addGeneralCheckRow('tbody_${prefix}')" class="bg-white border-2 border-slate-400 hover:bg-slate-50 text-slate-600 px-3 py-1.5 rounded-lg text-sm font-bold no-print shadow-sm transition-colors flex items-center gap-2"><i class="fa-solid fa-plus"></i> เพิ่มรายการ</button>
                             <button onclick="removeGeneralCheckBlock('${prefix}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors text-sm font-bold no-print shrink-0"><i class="fa-solid fa-trash-can mr-1"></i> ลบชุดนี้</button>
                         </div>
@@ -5501,9 +5505,50 @@
                         ${row('Rated voltage (Ur)', val('24', 'kV', 'w-12'), 'Frequency', val('50/60', 'Hz', 'w-16'))}
                         ${row('Rated operation voltage (Un)', val('22', 'kV', 'w-12'), 'Lightning impulse withstand voltage (Up)', val('125', 'kV', 'w-12'))}
                         ${row('Power frequency withstand voltage (Ud)', val('50', 'kV', 'w-12'), 'Short time withstand current (Ik)', val('16', 'kA', 'w-12'))}
-                        ${row('Rated current (Ir) Function I', val('630', 'A', 'w-12'), 'Rated current (Ir) Function D', val('200', 'A', 'w-12'))}
-                        ${row('Rated duration of short-circuit (tk)', val('1', 'Sec', 'w-12'), '', '')}
+                        ${row('Rated current (Ir) Function I', val('630', 'A', 'w-12'), 'Rated duration of short-circuit (tk)', val('1', 'Sec', 'w-12'))}
+                        ${row('Rated current (Ir) Function D', val('200', 'A', 'w-12'), '', '')}
                     </table>`;
+        }
+        // เพิ่ม General Check (กด + / ติ๊กหัวข้อ) → ถามว่าจะใช้แบบทั่วไป หรือแบบตู้ RMU
+        // ป๊อปอัปเลือกแบบฟอร์ม (การ์ด 2 ใบ) → 'general' | 'rmu' | null (กดปิด/Esc/คลิกนอกกรอบ)
+        function askRmuChoice() {
+            return new Promise(resolve => {
+                const ov = document.createElement('div');
+                ov.className = 'no-print fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm';
+                const card = (val, icon, iconCls, label, sub) => `
+                    <button type="button" data-choice="${val}" class="group flex flex-col items-center gap-3 p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50 hover:-translate-y-0.5 hover:shadow-lg transition-all outline-none focus-visible:border-orange-400">
+                        <span class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${iconCls}">${icon}</span>
+                        <span class="text-base font-bold text-slate-800 group-hover:text-orange-600">${label}</span>
+                        <span class="text-xs font-medium text-slate-400">${sub}</span>
+                    </button>`;
+                ov.innerHTML = `
+                    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+                        <div class="flex items-center justify-between px-6 pt-5 pb-3">
+                            <h3 class="text-lg font-bold text-slate-800">เพิ่ม General Check</h3>
+                            <button type="button" data-choice="" class="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center" title="ปิด"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 px-6 pb-6">
+                            ${card('general', '<i class="fa-solid fa-clipboard-check"></i>', 'bg-slate-100 text-slate-600', 'ตู้ MDB', 'General Check')}
+                            ${card('rmu', '<i class="fa-solid fa-clipboard-check"></i>', 'bg-slate-100 text-slate-600', 'ตู้ RMU', 'General Check')}
+                        </div>
+                    </div>`;
+                const done = v => { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v || null); };
+                const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+                ov.addEventListener('click', e => {
+                    const b = e.target.closest('[data-choice]');
+                    if (b) done(b.dataset.choice);
+                    else if (e.target === ov) done(null);
+                });
+                document.addEventListener('keydown', onKey, true);
+                document.body.appendChild(ov);
+            });
+        }
+        // ถามเฉพาะตอนผู้ใช้ติ๊ก checkbox เอง (AI import / โหลดงาน เรียก toggleModule ตรง ๆ → ไม่ถาม)
+        async function askRmuForNewGeneral() {
+            const ev = window.event;
+            if (!ev || !ev.isTrusted || ev.type !== 'change') return;
+            const prefix = `gen_${genCount}`;
+            if (await askRmuChoice() === 'rmu') await applyRmuTemplate(prefix);   // ปิด/ทั่วไป = คงชุดทั่วไปที่สร้างแล้ว
         }
         async function applyRmuTemplate(prefix, btn) {
             const block = document.getElementById(`block_${prefix}`);
@@ -5518,8 +5563,6 @@
                 return (inputs[0] && inputs[0].value !== defaultGeneralTasks[i]) || (inputs[1] && inputs[1].value) || (sel && sel.value !== 'Pass');
             });
             if (edited && !await showConfirm({ title: 'ใช้แบบฟอร์มตู้ RMU', message: 'รายการตรวจในชุดนี้จะถูกแทนด้วยรายการของตู้ RMU', confirmText: 'ใช้แบบ RMU' })) return;
-            const title = block.querySelector('.block-base-title');
-            if (title) title.textContent = 'RMU Check';
             if (!document.getElementById(`rmutech_${prefix}`)) {
                 block.querySelector(`#${tbodyId}`).closest('table').insertAdjacentHTML('beforebegin', rmuTechTableHtml(prefix));
             }
