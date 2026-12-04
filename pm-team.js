@@ -217,6 +217,7 @@ function buildHtml(roots, order, shells) {
 function postLoad() {
   try { if (typeof renderSidebarQuickAdd === 'function') renderSidebarQuickAdd(); } catch (e) { console.warn(e); }
   try { if (typeof ensureBaseTitleEditable === 'function') ensureBaseTitleEditable(); } catch (e) { console.warn(e); }
+  try { if (typeof moveGenAddRowButtons === 'function') moveGenAddRowButtons(); } catch (e) { console.warn(e); }
   document.querySelectorAll('select').forEach(s => { try { updateResultColor(s); } catch (_) {} });
   document.querySelectorAll('input[oninput*="adjustCoverFontSize"]').forEach(i => { try { adjustCoverFontSize(i); } catch (_) {} });
   updateCurrentHistoryIndicator();

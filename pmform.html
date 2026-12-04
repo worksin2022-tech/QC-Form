@@ -532,6 +532,10 @@
         .delete-photo-btn:hover { background: #dc2626; transform: scale(1.05); }
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn { font-size: 0; }
         .rmu-tpl-btn { display: none !important; }   /* ปุ่มเดิมในชุดที่บันทึกไว้ — ย้ายไปถามตอนกด + แทน */
+        /* ปุ่มเพิ่มรายการย่อย: โชว์ตอนชี้ที่แถว (ห้ามใช้ tr:hover — รายงานทั้งหน้าอยู่ใน <tr> ของ printLayoutTable) */
+        .gen-sub-btn { opacity: 0; }
+        .gen-check-row:hover .gen-sub-btn, .gen-sub-btn:focus { opacity: 1; }
+        @media (hover: none) { .gen-sub-btn { opacity: 1; } }
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn > i { font-size: 12px; }
         .photo-box:has(> .photo-image.hidden) > .delete-photo-btn::after { content: "ลบช่อง"; font-size: 12px; }
 
@@ -4323,6 +4327,7 @@
             //    จะไม่มี <div id="mod_gc"> ทำให้ getOrFallbackContainer('gc_container') คืน
             //    moduleContainer แทน gc_container → block ใหม่ไปอยู่ผิดที่และไม่ผูกกับ module
             step('ensureAllModuleContainers', ensureAllModuleContainers);
+            step('genAddRowBottom', moveGenAddRowButtons);
 
             step('modules', () => {
                 document.querySelectorAll('.custom-checkbox').forEach(cb => cb.checked = false);
@@ -5362,6 +5367,27 @@
             container.appendChild(div);
         }
 
+        // ปุ่ม "เพิ่มรายการ" ใต้ตาราง General Check (เดิมอยู่หัวชุด)
+        function genAddRowBtnHtml(prefix) {
+            return `<button onclick="addGeneralCheckRow('tbody_${prefix}')" class="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-orange-600 hover:bg-orange-50 px-3 py-1.5 rounded-lg transition-colors"><i class="fa-solid fa-plus"></i> เพิ่มรายการ</button>`;
+        }
+        // งานที่บันทึกไว้ก่อนหน้า: ปุ่มยังอยู่หัวชุด → ย้ายลงใต้ตาราง (เรียกหลังโหลดงาน, ทำซ้ำได้)
+        function moveGenAddRowButtons() {
+            document.querySelectorAll('.general-block').forEach(block => {
+                block.querySelectorAll('tbody[id^="tbody_gen_"] > tr').forEach(tr => {
+                    const del = tr.querySelector('button[onclick^="removeGeneralCheckRow("]');
+                    if (del && !tr.querySelector('.gen-sub-btn')) { del.insertAdjacentHTML('beforebegin', genSubBtnHtml()); del.parentElement.classList.add('whitespace-nowrap'); }
+                });
+                if (block.querySelector('.gen-add-row-bottom')) return;
+                const old = block.querySelector('button[onclick^="addGeneralCheckRow("]');
+                const tbody = block.querySelector('tbody[id^="tbody_gen_"]');
+                if (!tbody) return;
+                const prefix = tbody.id.replace('tbody_', '');
+                if (old) old.remove();
+                tbody.closest('table').insertAdjacentHTML('afterend', `<div class="gen-add-row-bottom no-print -mt-4 mb-2">${genAddRowBtnHtml(prefix)}</div>`);
+            });
+        }
+
         function addGeneralCheckBlock() {
             genCount++;
             const id = genCount;
@@ -5377,7 +5403,6 @@
                             <h3 class="text-xl font-bold text-slate-800 block-base-title" contenteditable="true" spellcheck="false">General Check</h3>
                         </div>
                         <div class="flex gap-2">
-                            <button onclick="addGeneralCheckRow('tbody_${prefix}')" class="bg-white border-2 border-slate-400 hover:bg-slate-50 text-slate-600 px-3 py-1.5 rounded-lg text-sm font-bold no-print shadow-sm transition-colors flex items-center gap-2"><i class="fa-solid fa-plus"></i> เพิ่มรายการ</button>
                             <button onclick="removeGeneralCheckBlock('${prefix}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors text-sm font-bold no-print shrink-0"><i class="fa-solid fa-trash-can mr-1"></i> ลบชุดนี้</button>
                         </div>
                     </div>
@@ -5397,6 +5422,7 @@
                         </thead>
                         <tbody id="tbody_${prefix}"></tbody>
                     </table>
+                    <div class="gen-add-row-bottom no-print -mt-4 mb-2">${genAddRowBtnHtml(prefix)}</div>
                 </div>
             `;
             insertBlockAfterLastInGroup(container, blockHtml, 'general-block', 'block_gen_');
@@ -5406,9 +5432,11 @@
         async function removeGeneralCheckBlock(prefix) { await confirmRemoveBlock(prefix); }
 
         // kind: '' = รายการปกติ · 'sub' = ข้อย่อย (เลข 5.1, เยื้องเข้า) · 'head' = หัวข้อกลุ่ม (ไม่มีผล/หมายเหตุ)
+        // คืนค่า <tr> ที่สร้าง (ต่อท้าย tbody)
         function addGeneralCheckRow(tbodyId, task = "", kind = "") {
             const tbody = document.getElementById(tbodyId);
             if(!tbody) return;
+            if (kind === 'sub' && !tbody.children.length) kind = '';   // ยังไม่มีข้อหลัก
             const rowCount = tbody.children.length + 1;
             const tr = document.createElement('tr');
             tr.className = 'gen-check-row' + (kind ? ` gen-${kind}` : '');
@@ -5421,42 +5449,33 @@
                     </select>
                 </td>
                 <td class="p-1"><input type="text" class="paper-input text-orange-600 font-bold text-center" placeholder="-"></td>`;
-            if (kind) {
-                tr.innerHTML = `
+            tr.innerHTML = `
                 <td class="font-medium text-slate-500 gen-row-num">${rowCount}</td>
                 <td class="text-left p-1 ${kind === 'sub' ? 'pl-10' : 'pl-4'}">
                     <input type="text" value="${task}" class="paper-input text-slate-800 ${kind === 'head' ? 'font-bold' : 'font-medium'} w-full text-left" placeholder="ระบุรายละเอียดการตรวจสอบ...">
                 </td>${resultCells}
-                <td class="no-print text-center border-none align-middle" style="border: none !important; background: transparent;">
-                    <button onclick="removeGeneralCheckRow(this, '${tbodyId}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors ml-1" title="ลบรายการนี้">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>`;
-                tbody.appendChild(tr);
-                updateGeneralCheckNumbers(tbodyId);
-                return;
-            }
-            tr.innerHTML = `
-                <td class="font-medium text-slate-500 gen-row-num">${rowCount}</td>
-                <td class="text-left pl-4 p-1">
-                    <input type="text" value="${task}" class="paper-input text-slate-800 font-medium w-full text-left" placeholder="ระบุรายละเอียดการตรวจสอบ...">
-                </td>
-                <td class="p-0">
-                    <select onchange="updateResultColor(this)" class="w-full h-full p-2 bg-transparent outline-none cursor-pointer font-bold text-emerald-600 text-center text-center-last hover:bg-slate-50 transition-colors">
-                        <option value="Pass" class="text-emerald-600">Pass</option>
-                        <option value="Fail" class="text-red-600">Fail</option>
-                        <option value="N/A" class="text-slate-400">N/A</option>
-                    </select>
-                </td>
-                <td class="p-1"><input type="text" class="paper-input text-orange-600 font-bold text-center" placeholder="-"></td>
-                <td class="no-print text-center border-none align-middle" style="border: none !important; background: transparent;">
-                    <button onclick="removeGeneralCheckRow(this, '${tbodyId}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors ml-1" title="ลบรายการนี้">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
-            `;
+                <td class="no-print text-center border-none align-middle whitespace-nowrap" style="border: none !important; background: transparent;">${genSubBtnHtml()}<button onclick="removeGeneralCheckRow(this, '${tbodyId}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors" title="ลบรายการนี้"><i class="fa-solid fa-trash-can"></i></button></td>`;
             tbody.appendChild(tr);
             updateGeneralCheckNumbers(tbodyId);
+            return tr;
+        }
+
+        // ปุ่ม "เพิ่มรายการย่อย" ประจำแถว — โชว์ตอนชี้เมาส์ที่แถว (จอสัมผัส: โชว์ตลอด)
+        function genSubBtnHtml() {
+            return `<button onclick="addGeneralSubRow(this)" class="gen-sub-btn text-slate-400 hover:text-orange-600 hover:bg-orange-50 p-2 rounded-lg transition-all" title="เพิ่มรายการย่อย"><i class="fa-solid fa-plus"></i></button>`;
+        }
+        // เพิ่มข้อย่อยต่อท้ายกลุ่มของแถวนี้ (ข้อหลัก + ข้อย่อยที่มีอยู่แล้ว)
+        function addGeneralSubRow(btn) {
+            const row = btn.closest('tr');
+            const tbody = row && row.parentElement;
+            if (!tbody || !tbody.id) return;
+            let last = row;
+            while (last.nextElementSibling && last.nextElementSibling.classList.contains('gen-sub')) last = last.nextElementSibling;
+            const tr = addGeneralCheckRow(tbody.id, '', 'sub');
+            if (!tr) return;
+            last.after(tr);
+            updateGeneralCheckNumbers(tbody.id);
+            tr.querySelector('input').focus();
         }
 
         function removeGeneralCheckRow(btn, tbodyId) {
