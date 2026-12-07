@@ -4878,6 +4878,36 @@
             });
         }
 
+        // 🌟 กดแถวหัวข้อใน sidebar (ไอคอน/ชื่อ) → เลื่อนไปชุดล่าสุดของหัวข้อนั้น (ไม่ติ๊ก/ไม่เพิ่ม)
+        //    เปิด-ปิดหัวข้อ = กด checkbox ; เพิ่มชุด = ปุ่ม +
+        document.addEventListener('click', e => {
+            // ไอคอน/ชื่อหัวข้อ → ไปชุดล่าสุด ; ติ๊ก checkbox / ปุ่ม + → ทำงานเดิม (เปิด-ปิด / เพิ่ม)
+            const row = e.target.closest('#sidebar label');
+            if (!row || e.target.closest('input, .sidebar-quick-add-btn')) return;
+            const cb = row.querySelector('input[type="checkbox"][onchange*="toggleModule"]');
+            const m = cb && (cb.getAttribute('onchange') || '').match(/toggleModule\('([^']+)'/);
+            if (!m) return;
+            e.preventDefault();      // กันไม่ให้ label ไปติ๊ก checkbox
+            e.stopPropagation();
+            const modId = m[1];
+            if (!selectedModules.includes(modId)) { showToast('ยังไม่ได้เลือกหัวข้อนี้', 'info'); return; }
+            if (window.innerWidth < 1024) toggleSidebar(false);
+            const info = getSubContainerInfo(modId);
+            const pfx = { 'mod_before': 'block_bf_', 'mod_cleaning': 'block_cl_', 'mod_after': 'block_af_', 'mod_blank': 'block_blk_' }[modId];
+            let target = null;
+            if (info) document.querySelectorAll('.' + info.cls).forEach(b => {
+                if (b.classList.contains('reorder-hidden') || b.classList.contains('hidden')) return;
+                if (info.cls === 'photo-group-block' && !(pfx && b.id && b.id.startsWith(pfx))) return;
+                target = b;
+            });
+            target = target || document.getElementById(modId);
+            const area = document.getElementById('a4ScrollArea');
+            if (!target || !area) return;
+            const top = target.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - 40;
+            area.scrollTo({ top, behavior: 'smooth' });
+            flashBlock(target, 'block-flash-goto');
+        }, true);
+
         function insertModuleInDefaultOrder(moduleId) {
             const container = document.getElementById('moduleContainer');
             const moduleDiv = document.getElementById(moduleId);
