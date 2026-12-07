@@ -2946,8 +2946,8 @@
             if (saveBtn) saveBtn.classList.add('opacity-50');
         }
 
-        function syncDOMValues() {
-            const doc = document.getElementById('exportWrapper');
+        function syncDOMValues(root) {
+            const doc = root || document.getElementById('exportWrapper');
             doc.querySelectorAll('input:not([type="file"]), select, textarea').forEach(el => {
                 if (el.type === 'checkbox' || el.type === 'radio') {
                     // 🌟 radio/checkbox: ย้าย attribute checked ไปตัวที่ถูกติ๊กจริง เพื่อให้ innerHTML บันทึกสถานะ
@@ -4328,6 +4328,7 @@
             //    moduleContainer แทน gc_container → block ใหม่ไปอยู่ผิดที่และไม่ผูกกับ module
             step('ensureAllModuleContainers', ensureAllModuleContainers);
             step('genAddRowBottom', moveGenAddRowButtons);
+            step('dupButtons', ensureDupButtons);
 
             step('modules', () => {
                 document.querySelectorAll('.custom-checkbox').forEach(cb => cb.checked = false);
@@ -5532,6 +5533,94 @@
         }
         // เพิ่ม General Check (กด + / ติ๊กหัวข้อ) → ถามว่าจะใช้แบบทั่วไป หรือแบบตู้ RMU
         // ป๊อปอัปเลือกแบบฟอร์ม (การ์ด 2 ใบ) → 'general' | 'rmu' | null (กดปิด/Esc/คลิกนอกกรอบ)
+        // ============================================================
+        // 🌟 คัดลอกชุด (Duplicate) — ปุ่ม "คัดลอก" ข้าง "ลบชุดนี้" ของบล็อกตาราง (ไม่รวมกลุ่มรูปถ่าย)
+        //    สำเนาได้ข้อมูลที่กรอกครบ แต่ช่องรูปว่าง (จำนวนช่องเท่าเดิม) ; วางต่อท้ายชุดต้นฉบับ
+        //    ปุ่มไม่ถูกเก็บลงระบบทีม (pm-team ตัดออกตอน serialize) → ใส่ใหม่ทุกครั้งที่วาดหน้า
+        // ============================================================
+        const DUP_COUNTERS = {
+            gen: () => ++genCount, ins: () => ++insCount, die: () => ++dieCount, hip: () => ++hipotCount,
+            dch: () => ++dchipotCount, gro: () => ++groCount, gc: () => ++gcCount, ct_block: () => ++ctCount,
+            trip: () => ++tripCount, relay: () => ++relayCount, cap: () => ++capCount
+        };
+        const DUP_BTN_HTML = `<button type="button" onclick="duplicateSubBlock(this)" class="dup-block-btn ml-auto mr-1 text-slate-500 hover:text-orange-600 hover:bg-orange-50 px-3 py-1.5 rounded-lg transition-colors text-sm font-bold no-print shrink-0" title="คัดลอกชุดนี้พร้อมข้อมูล"><i class="fa-regular fa-copy mr-1"></i> คัดลอก</button>`;
+        function ensureDupButtons() {
+            document.querySelectorAll(SUB_BLOCK_SELECTOR).forEach(b => {
+                if (b.classList.contains('photo-group-block') || b.querySelector('.dup-block-btn')) return;
+                const m = (b.id || '').match(/^block_([a-z_]+)_\d+$/);
+                if (!m || !DUP_COUNTERS[m[1]]) return;
+                const del = [...b.querySelectorAll('button[onclick]')].find(x => /^remove\w*Block\(/.test(x.getAttribute('onclick')));
+                if (del) del.insertAdjacentHTML('beforebegin', DUP_BTN_HTML);
+            });
+        }
+        function duplicateSubBlock(btn) {
+            const block = btn.closest(SUB_BLOCK_SELECTOR);
+            const m = block && (block.id || '').match(/^block_([a-z_]+)_(\d+)$/);
+            const bump = m && DUP_COUNTERS[m[1]];
+            if (!bump) return;
+            let n = bump();
+            while (document.getElementById(`block_${m[1]}_${n}`)) n = bump();
+            syncDOMValues(block);   // ค่าที่พิมพ์/เลือก → attribute ก่อนคัดลอก HTML
+            // prefix เดิม → ใหม่ (รวม trip_1_insp1 ชื่อกลุ่ม radio ; (?!\d) กัน trip_1 ไปโดน trip_10)
+            let html = block.outerHTML.replace(new RegExp(`${m[1]}_${m[2]}(?![0-9])`, 'g'), `${m[1]}_${n}`);
+            // Contact: เลขเบรกเกอร์ (sync-name-N / sync-amp-N / breaker_row_N_x) ต้องไม่ซ้ำกับต้นฉบับ ไม่งั้นพิมพ์ชื่อแล้วเปลี่ยนทั้งสองชุด
+            const brk = [...new Set([...html.matchAll(/breaker_row_(\d+)_1\b/g)].map(x => x[1]))];
+            const brkNew = brk.map(() => { let k = ++breakerCount; while (document.getElementById(`breaker_row_${k}_1`)) k = ++breakerCount; return k; });
+            brk.forEach((o, i) => {
+                html = html.replace(new RegExp(`(breaker_row_|sync-name-|sync-amp-|removeBreakerRow\\()${o}(?!\\d)`, 'g'), `$1§${i}§`);
+            });
+            brkNew.forEach((k, i) => { html = html.split(`§${i}§`).join(String(k)); });
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            const nb = tmp.firstElementChild;
+            nb.classList.remove('block-flash-new', 'block-flash-goto');
+            nb.querySelectorAll('[data-sortable-init]').forEach(x => x.removeAttribute('data-sortable-init'));
+            [nb, ...nb.querySelectorAll('[data-tid]')].forEach(x => x.removeAttribute('data-tid'));
+            // ช่องรูป (อัปโหลดหลายรูป) → ลบออก แล้วเติมช่องว่างใหม่จำนวนเท่าเดิม (เลขรูปใหม่ ไม่ชนต้นฉบับ)
+            const refill = [];
+            nb.querySelectorAll('.photo-box').forEach(box => {
+                const fi = box.querySelector('input[type="file"][onchange*="handleMultiUpload"]');
+                const mm = fi && fi.getAttribute('onchange').match(/handleMultiUpload\(event,\s*'([^']+)',\s*'([^']+)'/);
+                if (mm) { refill.push([mm[1], mm[2]]); box.remove(); }
+            });
+            // รูปอื่นในบล็อก (เช่น Trip curve ที่อัปโหลดเอง) → ล้าง ; รูป preset (ไฟล์ในเว็บ) คงไว้
+            nb.querySelectorAll('.pe-orig').forEach(x => x.remove());
+            nb.querySelectorAll('.photo-image').forEach(p => {
+                if (p.dataset.drive || p.dataset.pid || /url\(["']?data:/.test(p.style.backgroundImage)) {
+                    p.style.backgroundImage = '';
+                    p.classList.add('hidden');
+                }
+            });
+            nb.querySelectorAll('[data-pid],[data-drive],[data-drive-hash],[data-pe-edit]').forEach(x => {
+                ['data-pid', 'data-drive', 'data-drive-hash', 'data-pe-edit'].forEach(a => x.removeAttribute(a));
+            });
+            nb.querySelectorAll('select[id^="select_trip_curve_"]').forEach(sel => {
+                const img = nb.querySelector(`#${sel.id.replace('select_', 'prev_')}`);
+                if (sel.value === 'upload' && img && img.classList.contains('hidden')) {
+                    [...sel.options].forEach(o => { if (o.value === '') o.setAttribute('selected', 'selected'); else o.removeAttribute('selected'); });
+                    sel.value = '';
+                }
+            });
+            if (!nb.classList.contains('pdf-page-break')) nb.classList.add('pdf-page-break', 'pt-3');
+
+            block.after(nb);
+            refill.forEach(([gridId, pp]) => { if (document.getElementById(gridId)) addPhotoBox(gridId, pp); });
+            nb.querySelectorAll('[id^="grid_"]').forEach(g => { if (g.querySelector('.photo-box')) ensurePhotoGridSortable(g); });
+            nb.querySelectorAll('select').forEach(sel => { try { updateResultColor(sel); } catch (_) {} });
+            nb.querySelectorAll('.breaker-name-input').forEach(t => { try { autoGrowBreakerName(t); } catch (_) {} });
+            markUnsaved();
+            saveDraft();
+            showToast('คัดลอกชุดแล้ว');
+            scrollToNewBlock(nb.id);
+        }
+        // บล็อกที่เพิ่มใหม่ (ปุ่ม + / ติ๊ก / AI import) → ใส่ปุ่มคัดลอกทันที
+        ['addGeneralCheckBlock', 'addInsulationBlock', 'addDielectricBlock', 'addHipotBlock', 'addDcHipotBlock', 'addGroundingBlock',
+         'addGcBlock', 'addContactBlock', 'addTripBlock', 'addRelayBlock', 'addCapBlock'].forEach(name => {
+            const f = window[name];
+            if (typeof f !== 'function') return;
+            window[name] = function () { const r = f.apply(this, arguments); try { ensureDupButtons(); } catch (e) { console.warn(e); } return r; };
+        });
         // ป๊อปอัปการ์ดตัวเลือก (ใช้ร่วมทุกหัวข้อ) → ค่า data-choice ของการ์ดที่กด | null (✕/Esc/คลิกนอกกรอบ)
         function askChoiceCards(title, cards) {
             return new Promise(resolve => {

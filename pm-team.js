@@ -74,6 +74,7 @@ function serializeLive(el, outer) {
   });
   const clone = el.cloneNode(true);
   clone.querySelectorAll('[data-pid]').forEach(clearPhoto);
+  clone.querySelectorAll('.dup-block-btn').forEach(x => x.remove());   // ปุ่มคัดลอก = UI ใส่ตอนวาดหน้า ไม่เก็บลงระบบ
   if (outer) clone.removeAttribute('data-tid');
   clone.querySelectorAll('[data-tid]').forEach(x => x.removeAttribute('data-tid'));
   const html = (outer ? clone.outerHTML : clone.innerHTML).replace(/\bblock-flash-(?:new|goto)\b/g, '');
@@ -218,6 +219,7 @@ function postLoad() {
   try { if (typeof renderSidebarQuickAdd === 'function') renderSidebarQuickAdd(); } catch (e) { console.warn(e); }
   try { if (typeof ensureBaseTitleEditable === 'function') ensureBaseTitleEditable(); } catch (e) { console.warn(e); }
   try { if (typeof moveGenAddRowButtons === 'function') moveGenAddRowButtons(); } catch (e) { console.warn(e); }
+  try { if (typeof ensureDupButtons === 'function') ensureDupButtons(); } catch (e) { console.warn(e); }
   document.querySelectorAll('select').forEach(s => { try { updateResultColor(s); } catch (_) {} });
   document.querySelectorAll('input[oninput*="adjustCoverFontSize"]').forEach(i => { try { adjustCoverFontSize(i); } catch (_) {} });
   updateCurrentHistoryIndicator();
@@ -312,7 +314,7 @@ function onRender() {
     syncNow().then(() => setTimeout(() => team.refresh(), 300));
     return;
   }
-  if (jid && jid === pulledJob && appliedMetaStr) incremental();
+  if (jid && jid === pulledJob && appliedMetaStr) { incremental(); try { if (typeof ensureDupButtons === 'function') ensureDupButtons(); } catch (e) { console.warn(e); } }
   else fullBuild();
   updateCurrentHistoryIndicator();   // ชื่องานเปลี่ยนจากเครื่องอื่น
 }
