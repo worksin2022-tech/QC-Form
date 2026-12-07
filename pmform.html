@@ -518,6 +518,12 @@
         /* ตกแต่งทั่วไป */
         .custom-checkbox { width: 1.25rem; height: 1.25rem; cursor: pointer; accent-color: #f97316; }
         
+        :root { --ibeam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24' viewBox='0 0 16 24'%3E%3Cpath d='M4 3h3l1 1 1-1h3M8 4v16M4 21h3l1-1 1 1h3' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4 3h3l1 1 1-1h3M8 4v16M4 21h3l1-1 1 1h3' fill='none' stroke='%23111827' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 8 12, text; }
+        /* เคอร์เซอร์พิมพ์ (I-beam) สีเข้มขอบขาว — ธีมเมาส์ขาวของ Windows มองไม่เห็นบนช่องพื้นขาว */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+        textarea, [contenteditable="true"] {
+            cursor: var(--ibeam);
+        }
         .paper-input { border-bottom: 1px solid transparent; background: transparent; width: 100%; transition: all 0.3s ease; padding: 2px 4px; }
         .paper-input:hover { background: #f8fafc; border-bottom-color: #cbd5e1; }
         .paper-input:focus { background: #fff7ed; border-bottom-color: #f97316; outline: none; }
@@ -592,7 +598,7 @@
 
         /* 🌟 .block-base-title แบบ contenteditable — ให้รู้สึก "พิมพ์ได้" เวลา hover/focus */
         .block-base-title[contenteditable="true"] {
-            cursor: text;
+            cursor: var(--ibeam);
             padding: 1px 4px;
             border-radius: 4px;
             border-bottom: 1px dashed transparent;
@@ -654,7 +660,7 @@
         }
 
         /* 🌟 ช่อง Test connection (insulation/dielectric) — พิมพ์แก้ได้ (contenteditable) */
-        .tc-edit { cursor: text; transition: background 0.15s ease; }
+        .tc-edit { cursor: var(--ibeam); transition: background 0.15s ease; }
         .tc-edit:hover { background: #fff7ed; }
         .tc-edit:focus {
             outline: 2px solid #fb923c;
