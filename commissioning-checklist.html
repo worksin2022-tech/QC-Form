@@ -761,8 +761,9 @@ function rBlocks(){
       push(`<div class="tr${ri%2?" alt":""}" style="--cols:${fcols}"><div class="num">${ri+1}</div><div style="word-break:break-word">${esc(r.np)}</div><div>${esc(r.st)}</div><div class="ctr"><span class="sl">${esc(r.mk)}</span></div>${tc.map(c=>{const v=r.r[c]||"";return `<div class="ctr"><span class="mk ${v}">${v==="ok"?"✓":v==="ng"?"✕":""}</span></div>`}).join("")}<div class="rmk">${esc(r.rem)}</div></div>`,{rep:h3(true)+fth});
     });
   });
-  n++;push(`<div class="h2"><span class="n">${n}</span>Comment</div>`,{keep:1});
-  push(`<div class="cbox">${esc(p.comment)}</div>`);
+  if(String(p.comment||"").trim()){
+    n++;push(`<div class="h2"><span class="n">${n}</span>Comment</div>`,{keep:1});
+    push(`<div class="cbox">${esc(p.comment)}</div>`)}
   return out;
 }
 function rCover(){
