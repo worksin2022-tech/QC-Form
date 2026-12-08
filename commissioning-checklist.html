@@ -5,6 +5,8 @@
 <script src="avatar-gate.js"></script>   <!-- ล็อกอินจุดเดียวที่ index.html -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Commissioning</title>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -300,6 +302,11 @@ main{max-width:1000px;margin:0 auto;padding:18px 16px 80px}
   .pass{min-height:44px}
   .fx-foot input{width:22px;height:22px}
 }
+.pdfp{position:fixed;inset:0;z-index:90;background:rgba(29,35,41,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.pdfp-in{background:var(--paper);border-radius:16px;padding:20px 22px;min-width:260px;max-width:420px;text-align:center}
+.pdfp-in b{font-size:17px;font-weight:600}
+.pdfp-in p{margin:6px 0 0;color:var(--steel);font-size:14px;word-break:break-word}
+.pdfp-in .r{display:flex;gap:8px;justify-content:center;margin-top:14px}
 /* dialog */
 dialog{border:0;border-radius:14px;padding:20px;max-width:640px;width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 dialog h3{margin:0 0 10px;font-weight:600}
@@ -458,7 +465,7 @@ body.doc #app main{display:none}
         <button class="btn" onclick="saveFile()" title="บันทึกงานเป็นไฟล์"><span>บันทึกไฟล์</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
         <label class="btn" title="เปิดไฟล์งาน"><span>เปิดไฟล์</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg><input class="file" type="file" accept=".json" onchange="loadFile(this)"></label>
         <button class="btn" onclick="newDoc()"><span>งานใหม่</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="btn or" onclick="printNow()" title="พิมพ์ / PDF"><span>พิมพ์ / PDF</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
+        <button class="btn or" onclick="exportPdf()" title="บันทึก PDF"><span>บันทึก PDF</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
       </div>
     </div>
     <nav class="panels" id="panels"></nav>
@@ -777,7 +784,7 @@ const tc2=()=>S.testCols;
 const cG=c=>c.includes("/")?c.split("/")[0].trim():"",cL=c=>c.includes("/")?c.split("/").slice(1).join("/").trim():c,cF=c=>cG(c)?cG(c)+" "+cL(c):c;
 function renderReport(){
   const R=document.getElementById("report");const p=P();
-  R.innerHTML=`<div class="rwrap" id="rw">${UI.view==="doc"?`<div style="width:210mm;margin:0 auto 12px;display:flex;gap:8px;justify-content:flex-end" class="noprint"><button class="btn or" onclick="window.print()">พิมพ์ / บันทึก PDF</button></div>`:""}${rCover()}</div>`;
+  R.innerHTML=`<div class="rwrap" id="rw">${UI.view==="doc"?`<div style="width:210mm;margin:0 auto 12px;display:flex;gap:8px;justify-content:flex-end" class="noprint"><button class="btn" onclick="printNow()">พิมพ์</button><button class="btn or" onclick="exportPdf()">บันทึก PDF</button></div>`:""}${rCover()}</div>`;
   const W=document.getElementById("rw");const pages=[];let body;
   const np=()=>{const pg=document.createElement("div");pg.className="pg";
     pg.innerHTML=`<div class="ph"><span class="l">${esc(p.name)}</span><span class="t">Commissioning Report</span></div><div class="pbody"></div><div class="pf"><span class="l">Avatar Electric Co., Ltd.</span><span class="pn"></span></div>`;
@@ -799,7 +806,51 @@ function renderReport(){
 }
 function fitReport(){const W=document.getElementById("rw"),R=document.getElementById("report");if(!W)return;const px=210*96/25.4+24,k=UI.view==="doc"&&innerWidth<px?innerWidth/px:1;
   if(k<1){W.style.width=px+"px";W.style.transformOrigin="0 0";W.style.transform=`scale(${k})`;R.style.height=W.offsetHeight*k+"px";R.style.overflow="hidden"}else{W.style.width=W.style.transform=R.style.height=R.style.overflow=""}}
-function printNow(){renderReport();setTimeout(()=>window.print(),50)}
+function printNow(){renderReport();window.print()} /* call print in the same tap: iPad Safari ignores print() from a timer */
+/* ---------- PDF export (html2canvas + jsPDF, same approach as MoM — works on iPad where print() doesn't) ---------- */
+const H2C_SRC="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",JSP_SRC="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+function loadLib(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s)})}
+function pdfMsg(html){let o=document.getElementById("pdfp");if(!html){if(o)o.remove();return}
+  if(!o){o=document.createElement("div");o.id="pdfp";o.className="pdfp";document.body.append(o)}o.innerHTML=`<div class="pdfp-in">${html}</div>`;return o}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let pdfBusy=false;
+async function exportPdf(){if(pdfBusy)return;pdfBusy=true;
+  try{
+    pdfMsg(`<b>กำลังสร้าง PDF...</b>`);
+    try{if(!window.html2canvas)await loadLib(H2C_SRC);if(!window.jspdf)await loadLib(JSP_SRC)}
+    catch(e){pdfMsg(`<b>สร้าง PDF ไม่ได้</b><p>ต้องต่ออินเทอร์เน็ตครั้งแรกเพื่อโหลดตัวสร้าง PDF</p><div class="r"><button class="btn" data-pdfx>ปิด</button></div>`);return}
+    renderReport();
+    const W=document.getElementById("rw"),R=document.getElementById("report");
+    const keep={t:W.style.transform,w:W.style.width,h:R.style.height,o:R.style.overflow};
+    W.style.transform="none";W.style.width="";R.style.height="";R.style.overflow="";
+    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    const pages=[...W.querySelectorAll(".pg")];const SCALE=2.5;
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+    try{
+      for(let i=0;i<pages.length;i++){
+        pdfMsg(`<b>กำลังสร้าง PDF...</b><p>หน้า ${i+1} / ${pages.length}</p>`);
+        await wait(30);
+        const pg=pages[i],w=pg.offsetWidth,h=pg.offsetHeight;
+        const c=await html2canvas(pg,{scale:SCALE,backgroundColor:"#ffffff",width:w,height:h,windowWidth:Math.max(w+40,document.documentElement.clientWidth),logging:false});
+        if(i)pdf.addPage();
+        const pw=pdf.internal.pageSize.getWidth();
+        pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,pw,c.height*pw/c.width,undefined,"FAST");
+      }
+    }finally{W.style.transform=keep.t;W.style.width=keep.w;R.style.height=keep.h;R.style.overflow=keep.o}
+    const name=["Commissioning",S.project,P().name,(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date())].filter(Boolean).join(" ").replace(/[\/:*?"<>|]+/g,"-").replace(/\s+/g," ").trim()+".pdf";
+    try{pdf.setProperties({title:name.replace(/\.pdf$/,"")})}catch(e){}
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    let file=null;try{file=new File([pdf.output("blob")],name,{type:"application/pdf"})}catch(e){}
+    if(ios&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      const o=pdfMsg(`<b>PDF พร้อมแล้ว</b><p>${esc(name)}</p><div class="r"><button class="btn" data-pdfx>ปิด</button><button class="btn or" data-pdfshare>บันทึก / แชร์ PDF</button></div>`);
+      o.querySelector("[data-pdfshare]").onclick=()=>navigator.share({files:[file],title:name}).then(()=>pdfMsg()).catch(()=>{});
+    }else{
+      const prev=document.title;if(ios)document.title=name.replace(/\.pdf$/,"");
+      pdf.save(name);setTimeout(()=>{document.title=prev},2500);pdfMsg();
+    }
+  }catch(err){console.error(err);pdfMsg(`<b>สร้าง PDF ไม่สำเร็จ</b><p>${esc(err.message||String(err))}</p><div class="r"><button class="btn" data-pdfx>ปิด</button></div>`)}
+  finally{pdfBusy=false}}
+document.addEventListener("click",e=>{if(e.target.closest("[data-pdfx]"))pdfMsg()});
 addEventListener("beforeprint",()=>{renderReport();document.querySelectorAll(".noprint").forEach(e=>e.style.display="none");document.title=("Commissioning "+(S.project||"")+" "+P().name).trim().replace(/[\\/:*?"<>|]+/g,"-")});
 addEventListener("afterprint",()=>{document.querySelectorAll(".noprint").forEach(e=>e.style.display="");document.title="Commissioning"});
 addEventListener("resize",()=>{fitReport();chrome()});
