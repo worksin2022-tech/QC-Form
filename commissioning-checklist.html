@@ -38,6 +38,8 @@ button{cursor:pointer}
 .btn.danger{color:var(--ng)}
 .btn.sm{padding:4px 9px;font-size:13px;border-radius:6px}
 .file{display:none}
+.btn.home{padding:0;width:38px;height:38px;justify-content:center;color:var(--steel);text-decoration:none;flex:none}
+.btn.home:hover{color:var(--or);border-color:var(--or)}
 .panels{display:flex;gap:8px;margin:12px 0 0;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .pchip{flex:none;border:1px solid var(--line);background:var(--grey2);border-radius:10px;padding:7px 12px 8px;text-align:left;min-width:128px;position:relative}
 .pchip b{display:block;font-size:14px;font-weight:600}
@@ -268,6 +270,7 @@ main{max-width:1000px;margin:0 auto;padding:18px 16px 80px}
   .job span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
   .acts{flex-wrap:nowrap;gap:4px}
   .acts .btn{padding:0;width:40px;height:40px;justify-content:center}
+  .btn.home{width:36px;height:40px}
   .panels{margin-top:8px;gap:6px}
   .pchip{min-width:112px;padding:6px 10px 7px}
   .tabs{margin-top:4px}
@@ -459,6 +462,7 @@ body.doc #app main{display:none}
 <div id="app">
   <header class="top"><div class="top-in">
     <div class="r1">
+      <a class="btn home" href="index.html" title="กลับหน้าแรก" aria-label="กลับหน้าแรก"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></a>
       <div class="mark" id="mark"></div>
       <div class="job"><b id="jobT"></b><span id="jobS"></span></div>
       <div class="acts">

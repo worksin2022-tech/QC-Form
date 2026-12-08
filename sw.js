@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.9.7';
+const CACHE_VERSION = 'v2.9.8';
 const CACHE_NAME = `qc-forms-${CACHE_VERSION}`;
 
 self.addEventListener('install', (event) => {
@@ -25,8 +25,10 @@ self.addEventListener('fetch', (event) => {
   const isAlwaysFresh = url.pathname.endsWith('/avatar-cloud.js') || url.pathname.endsWith('/avatar-gate.js') || url.pathname.endsWith('/avatar-team.js') || url.pathname.endsWith('/pm-team.js') || url.pathname.endsWith('/photo-editor.js');
 
   if (isHTML || isAlwaysFresh) {
+    // cache:'no-cache' = ถามเซิร์ฟเวอร์ทุกครั้งว่ามีของใหม่ไหม (ไม่งั้นติด max-age=600 ของ GitHub Pages นาน 10 นาที)
+    const fresh = new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
     event.respondWith(
-      fetch(req)
+      fetch(fresh)
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy));
