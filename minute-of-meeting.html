@@ -1409,6 +1409,10 @@
     .photo-slot{min-height:0;}
     .photo-slot .placeholder span{display:none;}
   }
+  /* iPhone/iPad notch + status bar (home-screen app) */
+  .topbar,.sidebar{border-top:env(safe-area-inset-top,0px) solid transparent;}
+  .modal-bg{padding-top:env(safe-area-inset-top,0px);}
+  @media print{.topbar,.sidebar{border-top:0;}}
 </style>
 </head>
 <body>

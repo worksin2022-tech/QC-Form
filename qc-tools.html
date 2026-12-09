@@ -354,6 +354,10 @@ body.ro [data-act=day]{cursor:default}
   .tl-r{grid-template-columns:140px repeat(14,minmax(44px,1fr))}
   .tl-grid{min-width:760px}
 }
+/* iPhone/iPad notch + status bar (home-screen app) */
+.top,.dr-head{border-top:env(safe-area-inset-top,0px) solid transparent}
+.pin,.modal{padding-top:calc(16px + env(safe-area-inset-top,0px))}
+@media print{.top,.dr-head{border-top:0}}
 </style>
 </head>
 <body>

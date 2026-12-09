@@ -456,6 +456,9 @@ body.doc #app main{display:none}
   .pg:last-child{break-after:auto}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* iPhone/iPad notch + status bar (home-screen app) */
+.top,.fx-top{border-top:env(safe-area-inset-top,0px) solid transparent}
+@media print{.top,.fx-top{border-top:0}}
 </style>
 </head>
 <body>
